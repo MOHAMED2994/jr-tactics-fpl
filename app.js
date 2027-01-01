@@ -350,6 +350,11 @@ async function boot() {
       S.clubs = d || null;
       renderClubs();
     }).catch((e) => console.warn('clubs', e));
+    getJSON('data/club-matches.json', 20000).then((cm) => {
+      S.clubMatches = (cm && cm.rows) || null;
+      initClubPeriod();
+      renderClubs();
+    }).catch((e) => console.warn('club matches', e));
     getJSON('data/player-matches.json', 30000).then((pm) => {
       S.pm = pm || null;
       initPeriodControls();
@@ -841,8 +846,6 @@ const CLUB_COLS = [
   { key: 'pts', label: 'points', sortable: true, group: 'base', pin: true },
   { key: 'played', label: 'played', sortable: true, group: 'base', pin: true, hide: 'hide-sm' },
   { key: 'goals', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
-  { key: 'open_goals', label: 'open_goals', sortable: true, group: 'att', fmt: 'n' },
-  { key: 'pen_goals', label: 'pen_goals_for', sortable: true, group: 'att', fmt: 'n' },
   { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f1' },
   { key: 'shots', label: 'shots', sortable: true, group: 'att', fmt: 'n' },
   { key: 'sot', label: 'sot', sortable: true, group: 'att', fmt: 'n' },
@@ -851,8 +854,6 @@ const CLUB_COLS = [
   { key: 'atk', label: 'atk_strength', sortable: true, group: 'att', fmt: 'n' },
   { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n' },
   { key: 'open_gc', label: 'open_conceded', sortable: true, group: 'def', fmt: 'n' },
-  { key: 'sp_gc', label: 'sp_conceded', sortable: true, group: 'def', fmt: 'n' },
-  { key: 'pen_against', label: 'pen_against', sortable: true, group: 'def', fmt: 'n' },
   { key: 'xgc', label: 'xgc', sortable: true, group: 'def', fmt: 'f1' },
   { key: 'shots_faced', label: 'shots_faced', sortable: true, group: 'def', fmt: 'n' },
   { key: 'ibox_faced', label: 'ibox_faced', sortable: true, group: 'def', fmt: 'n' },
@@ -867,9 +868,89 @@ function clubCols() {
   return CLUB_COLS.filter((c) => c.pin || S.clubSide === 'all' || c.group === S.clubSide);
 }
 
+/* The clubs table, computed the same way as the players table: every column is
+   an aggregate over the club's own per-match rows, filtered by the gameweek
+   window and the venue. Strength indices are rebuilt for whatever set is on
+   screen, against the average of that same set, so 50 is always the average of
+   the numbers you are looking at. */
+function clubPeriodOptions() {
+  const sel = $('#club-period-filter');
+  if (!sel) return;
+  const rows = S.clubMatches || [];
+  const maxGw = rows.reduce((m, r) => Math.max(m, r.gw || 0), 0);
+  const opts = [['all', t('p_all')], ['1', 'آخر جولة'], ['2', 'آخر جولتين'], ['3', 'آخر 3 جولات'], ['4', 'آخر 4 جولات'], ['5', 'آخر 5 جولات']];
+  sel.innerHTML = opts.map(([v, label]) => `<option value="${v}"${(S.clubPeriod || 'all') === v ? ' selected' : ''}>${esc(v === 'all' ? label : label)}</option>`).join('');
+  sel.title = `${maxGw}`;
+}
+
+function initClubPeriod() {
+  clubPeriodOptions();
+  const sel = $('#club-period-filter');
+  if (sel && !sel.dataset.bound) {
+    sel.dataset.bound = '1';
+    sel.addEventListener('change', () => { S.clubPeriod = sel.value; renderClubs(); });
+  }
+}
+
+function clubAgg() {
+  const rows = S.clubMatches || [];
+  const maxGw = rows.reduce((m, r) => Math.max(m, r.gw || 0), 0);
+  const from = (!S.clubPeriod || S.clubPeriod === 'all') ? 0 : Math.max(1, maxGw - Number(S.clubPeriod) + 1);
+  const venue = S.clubVenue || 'all';
+  const kept = rows.filter((r) => {
+    if (from && (r.gw || 0) < from) return false;
+    if (venue === 'H' && r.home !== 1) return false;
+    if (venue === 'A' && r.home !== 0) return false;
+    return true;
+  });
+  const byClub = new Map();
+  for (const r of kept) {
+    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, ppdaSum: 0, ppdaN: 0 };
+    a.played += 1;
+    a.pts += Number(r.pts) || 0;
+    a.goals += Number(r.goals) || 0;
+    a.gc += Number(r.goals_conceded) || 0;
+    a.xg += Number(r.xg) || 0;
+    a.xgc += Number(r.xgc) || 0;
+    a.shots += Number(r.total_scoring_att) || 0;
+    a.sot += Number(r.ontarget_scoring_att) || 0;
+    a.ibox += Number(r.attempts_ibox) || 0;
+    a.chances += Number(r.total_att_assist) || 0;
+    a.shots_faced += Number(r.att_conceded) || 0;
+    a.ibox_faced += Number(r.attempts_conceded_ibox) || 0;
+    a.chances_faced += Number(r.chances_faced) || 0;
+    a.big_faced += Number(r.big_faced) || 0;
+    a.touches_faced += Number(r.touches_faced) || 0;
+    if (r.ppda != null) { a.ppdaSum += Number(r.ppda); a.ppdaN += 1; }
+    byClub.set(r.t, a);
+  }
+  const list = [...byClub.values()];
+  // league average for and against over exactly the rows on screen
+  const avg = (k) => {
+    const vals = list.filter((a) => a.played > 0).map((a) => a[k] / a.played);
+    return vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : 0;
+  };
+  const avgFor = avg('xg');
+  const avgAgainst = avg('xgc');
+  list.forEach((a) => {
+    const tm = S.teamMap[a.id] || {};
+    a.name = tm.name || '';
+    a.short = tm.short || '';
+    a.ppda = a.ppdaN ? +(a.ppdaSum / a.ppdaN).toFixed(2) : null;
+    a.xg = +a.xg.toFixed(2);
+    a.xgc = +a.xgc.toFixed(2);
+    a.atk = a.played && avgFor ? Math.round(50 * (a.xg / a.played) / avgFor) : null;
+    a.def = a.played && avgAgainst ? Math.round(50 * avgAgainst / (a.xgc / a.played)) : null;
+    delete a.ppdaSum; delete a.ppdaN;
+  });
+  list.sort((x, y) => y.pts - x.pts || y.goals - x.goals);
+  list.forEach((a, i) => { a.pos = i + 1; });
+  return list;
+}
+
 function renderClubsTable() {
   if (!S.ready) return;
-  const rowsData = S.clubs ? Object.values(S.clubs.teams) : [];
+  const rowsData = S.clubMatches ? clubAgg() : (S.clubs ? Object.values(S.clubs.teams) : []);
   const q = (S.clubQuery || '').trim().toLowerCase();
   const list = rowsData.filter((r) => !q || r.name.toLowerCase().includes(q) || (r.short || '').toLowerCase().includes(q));
   const key = S.clubSort.key, dir = S.clubSort.dir;

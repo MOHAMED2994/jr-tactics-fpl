@@ -94,8 +94,11 @@ async function main() {
             const v = Number(own[k]);
             row[k] = Number.isFinite(v) ? v : null;
           }
-          const ov = Number(opp.total_scoring_att);
-          row.att_conceded = Number.isFinite(ov) ? ov : null;
+          const num = (x) => { const v = Number(x); return Number.isFinite(v) ? v : null; };
+          row.att_conceded = num(opp.total_scoring_att);
+          row.chances_faced = num(opp.total_att_assist);
+          row.big_faced = num(opp.big_chance_created);
+          row.touches_faced = num(opp.touches_in_opp_box);
           perMatch.push(row);
           if (Number.isFinite(Number(own.ppda))) c.ppda_sum += Number(own.ppda);
           if (Number.isFinite(Number(own.possession_percentage))) c.possession_sum += Number(own.possession_percentage);
