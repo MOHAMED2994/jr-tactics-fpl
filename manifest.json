@@ -1,0 +1,16 @@
+{
+  "name": "JRTACTICS — Fantasy Premier League statistics",
+  "short_name": "JRTACTICS",
+  "description": "FPL players, clubs and your team, from the official Fantasy Premier League API.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07070f",
+  "theme_color": "#07070f",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

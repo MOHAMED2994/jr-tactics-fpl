@@ -1,0 +1,389 @@
+{
+  "generated_at": "2027-01-01T16:44:43.321Z",
+  "season": "2026/27",
+  "current_event": 18,
+  "next_event": 19,
+  "total_players": 11522563,
+  "events": [
+    {
+      "id": 1,
+      "name": "Gameweek 1",
+      "deadline": "2026-08-21T17:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 50,
+      "high": 131
+    },
+    {
+      "id": 2,
+      "name": "Gameweek 2",
+      "deadline": "2026-08-28T17:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 81,
+      "high": 161
+    },
+    {
+      "id": 3,
+      "name": "Gameweek 3",
+      "deadline": "2026-09-04T17:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 51,
+      "high": 119
+    },
+    {
+      "id": 4,
+      "name": "Gameweek 4",
+      "deadline": "2026-09-12T12:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 69,
+      "high": 151
+    },
+    {
+      "id": 5,
+      "name": "Gameweek 5",
+      "deadline": "2026-09-18T17:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 48,
+      "high": 126
+    },
+    {
+      "id": 6,
+      "name": "Gameweek 6",
+      "deadline": "2026-10-10T10:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 58,
+      "high": 131
+    },
+    {
+      "id": 7,
+      "name": "Gameweek 7",
+      "deadline": "2026-10-17T10:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 59,
+      "high": 122
+    },
+    {
+      "id": 8,
+      "name": "Gameweek 8",
+      "deadline": "2026-10-23T17:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 45,
+      "high": 120
+    },
+    {
+      "id": 9,
+      "name": "Gameweek 9",
+      "deadline": "2026-10-31T11:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 47,
+      "high": 122
+    },
+    {
+      "id": 10,
+      "name": "Gameweek 10",
+      "deadline": "2026-11-06T18:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 55,
+      "high": 139
+    },
+    {
+      "id": 11,
+      "name": "Gameweek 11",
+      "deadline": "2026-11-21T11:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 35,
+      "high": 106
+    },
+    {
+      "id": 12,
+      "name": "Gameweek 12",
+      "deadline": "2026-11-27T18:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 46,
+      "high": 115
+    },
+    {
+      "id": 13,
+      "name": "Gameweek 13",
+      "deadline": "2026-12-01T18:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 43,
+      "high": 111
+    },
+    {
+      "id": 14,
+      "name": "Gameweek 14",
+      "deadline": "2026-12-05T11:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 48,
+      "high": 122
+    },
+    {
+      "id": 15,
+      "name": "Gameweek 15",
+      "deadline": "2026-12-12T13:30:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 55,
+      "high": 145
+    },
+    {
+      "id": 16,
+      "name": "Gameweek 16",
+      "deadline": "2026-12-19T11:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 68,
+      "high": 155
+    },
+    {
+      "id": 17,
+      "name": "Gameweek 17",
+      "deadline": "2026-12-26T11:00:00Z",
+      "finished": true,
+      "is_current": false,
+      "is_next": false,
+      "avg": 60,
+      "high": 136
+    },
+    {
+      "id": 18,
+      "name": "Gameweek 18",
+      "deadline": "2026-12-29T18:00:00Z",
+      "finished": true,
+      "is_current": true,
+      "is_next": false,
+      "avg": 56,
+      "high": 140
+    },
+    {
+      "id": 19,
+      "name": "Gameweek 19",
+      "deadline": "2027-01-01T18:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": true,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 20,
+      "name": "Gameweek 20",
+      "deadline": "2027-01-05T18:00:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 21,
+      "name": "Gameweek 21",
+      "deadline": "2027-01-16T11:00:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 22,
+      "name": "Gameweek 22",
+      "deadline": "2027-01-23T13:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 23,
+      "name": "Gameweek 23",
+      "deadline": "2027-01-30T11:00:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 24,
+      "name": "Gameweek 24",
+      "deadline": "2027-02-05T18:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 25,
+      "name": "Gameweek 25",
+      "deadline": "2027-02-09T18:00:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 26,
+      "name": "Gameweek 26",
+      "deadline": "2027-02-20T11:00:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 27,
+      "name": "Gameweek 27",
+      "deadline": "2027-02-26T18:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 28,
+      "name": "Gameweek 28",
+      "deadline": "2027-03-03T18:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 29,
+      "name": "Gameweek 29",
+      "deadline": "2027-03-13T13:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 30,
+      "name": "Gameweek 30",
+      "deadline": "2027-03-20T13:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 31,
+      "name": "Gameweek 31",
+      "deadline": "2027-04-10T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 32,
+      "name": "Gameweek 32",
+      "deadline": "2027-04-17T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 33,
+      "name": "Gameweek 33",
+      "deadline": "2027-04-24T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 34,
+      "name": "Gameweek 34",
+      "deadline": "2027-05-01T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 35,
+      "name": "Gameweek 35",
+      "deadline": "2027-05-08T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 36,
+      "name": "Gameweek 36",
+      "deadline": "2027-05-15T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 37,
+      "name": "Gameweek 37",
+      "deadline": "2027-05-23T12:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    },
+    {
+      "id": 38,
+      "name": "Gameweek 38",
+      "deadline": "2027-05-30T13:30:00Z",
+      "finished": false,
+      "is_current": false,
+      "is_next": false,
+      "avg": 0,
+      "high": null
+    }
+  ]
+}
