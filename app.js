@@ -187,7 +187,7 @@ const nf = new Intl.NumberFormat('en-US');
 const fmtN = (n) => (n == null || isNaN(n) ? '—' : nf.format(Math.round(n)));
 const fmt1 = (n) => (n == null || isNaN(n) ? '—' : Number(n).toFixed(1));
 const fmt2 = (n) => (n == null || isNaN(n) ? '—' : Number(n).toFixed(2));
-const fmtPrice = (c) => (c == null ? '—' : (c / 10).toFixed(1) + 'm');
+const fmtPrice = (c) => (c == null ? '—' : '£' + (c / 10).toFixed(1));
 const locale = () => (S.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB');
 function fmtDate(iso, opts) {
   if (!iso) return '—';
@@ -682,7 +682,6 @@ function renderPlayerTable() {
           <div class="p-txt">
             <span class="p-name">${esc(p.n)}</span>
             <span class="p-sub"><span class="pos pos-${p.p}">${esc(posLabel(p.p))}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
-            ${dots}
           </div>
         </div>
       </td>`;
