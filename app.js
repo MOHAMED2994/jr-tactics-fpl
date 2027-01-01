@@ -6,7 +6,8 @@
 const API = 'https://fantasy.premierleague.com/api';
 const BADGE = (code) => `https://resources.premierleague.com/premierleague/badges/70/t${code}.png`;
 const PHOTO = (code) => `https://resources.premierleague.com/premierleague/photos/players/110x140/p${code}.png`;
-const SHIRT = (teamCode) => `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${teamCode}-110.png`;
+// goalkeepers wear the keeper kit: the same shirt file with _1 before the size
+const SHIRT = (teamCode, pos) => `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${teamCode}${pos === 1 ? '_1' : ''}-110.png`;
 const DEFAULT_ENTRY = 41311;
 
 /* Storage can throw in hardened or in-app browsers; never let it break boot. */
@@ -349,11 +350,16 @@ async function boot() {
       S.clubs = d || null;
       renderClubs();
     }).catch((e) => console.warn('clubs', e));
-    getJSON('data/history.json', 20000).then((h) => {
-      S.history = h;
-      S.history.maxGw = histMaxGw();
+    getJSON('data/player-matches.json', 30000).then((pm) => {
+      S.pm = pm || null;
       initPeriodControls();
       renderPlayerTable();
+      renderClubs();
+    }).catch((e) => console.warn('player matches', e));
+    getJSON('data/history.json', 20000).then((h) => {
+      S.history = h;
+      S.history.maxGw = h.maxGw || histMaxGw();
+      initPeriodControls();
     }).catch((e) => console.warn('history', e));
     S.meta = meta;
     S.teams = teams;
@@ -463,36 +469,46 @@ function renderUpdated() {
    from it match data/players.json exactly. */
 
 const HIDX = {};
-function histIndex() {
-  if (!S.history || !S.history.fields) return null;
-  if (Object.keys(HIDX).length) return HIDX;
-  S.history.fields.forEach((f, i) => (HIDX[f] = i));
-  return HIDX;
+/* Every table number comes from one row per player per match
+   (data/player-matches.json). Nothing reads a stored season total, so the
+   period, venue and per-90 filters recompute the same columns from the same
+   rows instead of switching between different sources. */
+const PM_COLS = ['gw', 'fixture', 'home', 'opp', 'min', 'pts', 'g', 'a', 'xg', 'xa', 'xgi', 'bon', 'bps',
+  'sv', 'cs', 'gc', 'dc', 'st', 'yc', 'rc', 'sh', 'ibox', 'tb'];
+
+function pmCols() {
+  return (S.pm && S.pm.columns) || PM_COLS;
+}
+
+function pmIndex() {
+  const cols = pmCols();
+  const map = {};
+  cols.forEach((c, i) => { map[c] = i; });
+  return map;
 }
 
 function histMaxGw() {
-  const idx = histIndex();
-  if (!idx || !S.history) return 0;
+  if (S.pm && S.pm.max_gw) return S.pm.max_gw;
   let max = 0;
-  Object.keys(S.history.players).forEach((id) => {
-    (S.history.players[id] || []).forEach((r) => {
-      const gw = r[idx.round];
-      if (gw > max) max = gw;
-    });
+  const idx = pmIndex();
+  Object.keys((S.pm && S.pm.players) || {}).forEach((id) => {
+    ((S.pm.players[id]) || []).forEach((r) => { const gw = r[idx.gw] || 0; if (gw > max) max = gw; });
   });
   return max;
 }
 
 function periodRows(id) {
-  const idx = histIndex();
-  if (!idx) return null;
-  const rows = (S.history.players[id] || []);
+  if (!S.pm || !S.pm.players) return null;
+  const rows = S.pm.players[id];
+  if (!rows) return null;
+  const idx = pmIndex();
   const f = S.filters;
-  const from = f.period === 'all' ? 0 : Math.max(1, S.history.maxGw - Number(f.period) + 1);
+  const maxGw = histMaxGw();
+  const from = f.period === 'all' ? 0 : Math.max(1, maxGw - Number(f.period) + 1);
   return rows.filter((r) => {
-    if (from && (r[idx.round] || 0) < from) return false;
+    if (from && (r[idx.gw] || 0) < from) return false;
     if (f.venue !== 'all') {
-      const home = Boolean(r[idx.was_home]);
+      const home = r[idx.home] === 1;
       if (f.venue === 'home' && !home) return false;
       if (f.venue === 'away' && home) return false;
     }
@@ -501,36 +517,43 @@ function periodRows(id) {
 }
 
 function statOf(p) {
-  const idx = histIndex();
-  if (!idx) return null;
   const rows = periodRows(p.id);
   if (!rows) return null;
-  const sum = (k) => rows.reduce((a, r) => a + (r[idx[k]] || 0), 0);
-  const minutes = sum('minutes');
-  const matches = rows.filter((r) => (r[idx.minutes] || 0) > 0).length;
+  const idx = pmIndex();
+  const has = (k) => idx[k] != null;
+  const sum = (k) => (has(k) ? rows.reduce((a, r) => a + (Number(r[idx[k]]) || 0), 0) : null);
+  const minutes = sum('min') || 0;
+  const matches = rows.filter((r) => (Number(r[idx.min]) || 0) > 0).length;
   const factor = S.filters.per90 ? (minutes > 0 ? 90 / minutes : 0) : 1;
-  const scale = (v) => v * factor;
-  const pts = sum('total_points');
+  const sc = (v) => (v == null ? null : v * factor);
+  const pts = sum('pts') || 0;
   return {
     matches,
     min: minutes,
-    pts: scale(pts),
+    pts: sc(pts),
     ppg: matches ? pts / matches : 0,
-    g: scale(sum('goals_scored')),
-    a: scale(sum('assists')),
-    xgi: scale(sum('expected_goals') + sum('expected_assists')),
-    bon: scale(sum('bonus')),
-    bps: scale(sum('bps')),
-    ict: scale(sum('ict_index')),
-    th: scale(sum('threat')),
-    cr: scale(sum('creativity')),
-    inf: scale(sum('influence')),
-    sv: scale(sum('saves')),
-    dc: scale(sum('defensive_contribution')),
-    cs: scale(sum('clean_sheets')),
-    gc: scale(sum('goals_conceded')),
-    yc: scale(sum('yellow_cards')),
-    rc: scale(sum('red_cards')),
+    g: sc(sum('g')),
+    a: sc(sum('a')),
+    xg: sc(sum('xg')),
+    xa: sc(sum('xa')),
+    xgi: sc(sum('xgi')),
+    bon: sc(sum('bon')),
+    bps: sc(sum('bps')),
+    sv: sc(sum('sv')),
+    cs: sc(sum('cs')),
+    gc: sc(sum('gc')),
+    dc: sc(sum('dc')),
+    yc: sc(sum('yc')),
+    rc: sc(sum('rc')),
+    shots: sc(sum('sh')),
+    ibox: sc(sum('ibox')),
+    tb: sc(sum('tb')),
+    sot: sc(sum('sot')),
+    chances_created: sc(sum('ch')),
+    big_created: sc(sum('bcc')),
+    big_missed: sc(sum('bcm')),
+    npxg: sc(sum('npxg')),
+    sp_goals: sc(sum('spg')),
   };
 }
 
@@ -612,18 +635,18 @@ const COLS = [
   { key: 'own', label: 'own', sortable: true, group: 'base', fmt: 'pct', pin: true, hide: 'hide-sm' },
   { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', pin: true, hide: 'hide-sm' },
   { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
-  { key: 'sp_goals', label: 'sp_goals', sortable: true, group: 'att', fmt: 'n', src: 'sm' },
+  { key: 'sp_goals', label: 'sp_goals', sortable: true, group: 'att', fmt: 'n' },
   { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f2' },
-  { key: 'npxg', label: 'npxg', sortable: true, group: 'att', fmt: 'f2', src: 'sm' },
+  { key: 'npxg', label: 'npxg', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'xgi', label: 'xgi', sortable: true, group: 'att', fmt: 'f2' },
-  { key: 'shots', label: 'shots', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
-  { key: 'shots_on_target', label: 'sot', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
-  { key: 'ibox', label: 'ibox', sortable: true, group: 'att', fmt: 'n', src: 'sm' },
-  { key: 'chances_created', label: 'chances_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'shots', label: 'shots', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'sot', label: 'sot', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'ibox', label: 'ibox', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'chances_created', label: 'chances_created', sortable: true, group: 'att', fmt: 'n' },
   { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
-  { key: 'big_chances_created', label: 'big_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
-  { key: 'big_chances_missed', label: 'big_missed', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
-  { key: 'tb', label: 'touches_box', sortable: true, group: 'att', fmt: 'n', src: 'tb' },
+  { key: 'big_created', label: 'big_created', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'big_missed', label: 'big_missed', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'tb', label: 'touches_box', sortable: true, group: 'att', fmt: 'n' },
   { key: 'dc', label: 'def_contrib', sortable: true, group: 'def', fmt: 'n' },
   { key: 'sv', label: 'saves', sortable: true, group: 'def', fmt: 'n' },
 ];
@@ -632,14 +655,7 @@ const COLS = [
    ones show in every view. */
 function visibleCols() {
   const side = S.filters.side;
-  const periodActive = S.filters.period !== 'all' || S.filters.venue !== 'all';
-  return COLS.filter((c) => {
-    if (c.pin) return true;
-    if (c.src === 'pl' && periodActive) return false;   // season totals only
-    if (c.src === 'sm' && periodActive) return false;   // shot maps are season totals too
-    if (c.src === 'tb' && periodActive) return false;   // touches are season totals too
-    return side === 'all' || c.group === side;
-  });
+  return COLS.filter((c) => c.pin || side === 'all' || c.group === side);
 }
 
 function plStat(p, key) {
@@ -663,11 +679,8 @@ function tbStat(p) {
 /* One accessor for both the table and the sort, so a column never sorts on a
    different number from the one it shows. */
 function colValue(p, c, st) {
-  if (c.src === 'pl') return plStat(p, c.key);
-  if (c.src === 'sm') return smStat(p, c.key);
-  if (c.src === 'tb') return tbStat(p);
+  if (c.key === 'name' || c.key === 'c' || c.key === 'own') return p[c.key];
   if (st && st[c.key] != null) return st[c.key];
-  if (c.key === 'xgi' && p.xgi == null) return (p.xg || 0) + (p.xa || 0);
   return p[c.key];
 }
 
@@ -724,7 +737,7 @@ function applyFilters() {
       return fx.length ? fx.reduce((s, x) => s + x.diff, 0) / fx.length : 9;
     }
     const col = COLS.find((c) => c.key === key);
-    const v = col ? colValue(p, col, periodActive ? statOf(p) : null) : p[key];
+    const v = col ? colValue(p, col, statOf(p)) : p[key];
     return v == null || v === '' ? -999 : Number(v);
   };
   S.view.sort((a, b) => {
@@ -767,7 +780,7 @@ function renderPlayerTable() {
   const periodActive = S.filters.period !== 'all' || S.filters.venue !== 'all' || S.filters.per90 || S.filters.playedOnly;
   const cols = visibleCols();
   const rows = S.view.map((p) => {
-    const st = periodActive ? statOf(p) : null;
+    const st = statOf(p);
     const team = S.teamMap[p.t];
     const fx = nextFixtures(p.t, 5);
     const chips = fx.length
@@ -782,7 +795,7 @@ function renderPlayerTable() {
         <div class="p-row">
           <span class="p-photo-wrap">
             <span class="p-photo-ph">${esc((p.n || '?').slice(0, 1))}</span>
-            <img class="p-shirt-inline" src="${team && team.code ? SHIRT(team.code) : PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.display='none'" />
+            <img class="p-shirt-inline" src="${team && team.code ? SHIRT(team.code, p.p) : PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.display='none'" />
           </span>
           <div class="p-txt">
             <span class="p-name">${esc(p.n)}</span>
@@ -1508,7 +1521,7 @@ function renderCandidates() {
   const cards = list.map((r) => {
     const tm = (S.teams || []).find((x) => x.id === r.t);
     const shirt = tm && tm.code
-      ? `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${tm.code}-110.png`
+      ? SHIRT(tm.code, r.pos)
       : '';
     return `<article class="cand-card">
       <div class="cand-top">

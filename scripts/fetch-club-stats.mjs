@@ -16,6 +16,8 @@ const FIELDS = [
   'big_chance_created', 'big_chance_scored', 'big_chance_missed', 'total_att_assist',
   'attempts_conceded_ibox', 'attempts_conceded_obox', 'touches_in_opp_box', 'ppda',
   'possession_percentage', 'total_pass', 'interceptions_in_box', 'saves', 'goals_ibox',
+  'expected_goals', 'expected_goals_conceded', 'goals_from_set_piece', 'goals_conceded_from_set_piece',
+  'penalty_goals', 'penalty_conceded', 'attempts_conceded_total', 'assists_total',
 ];
 const AVG = new Set(['ppda', 'possession_percentage']);
 
@@ -52,6 +54,10 @@ async function main() {
   console.log(`fetching ${fixtures.length} match stat payloads`);
 
   const clubs = {};
+  // every club's own numbers, one row per match: the clubs tab filters by
+  // gameweek window and by venue, so the season totals above must be
+  // reproducible from these rows rather than trusted on their own
+  const perMatch = [];
   const blank = () => {
     const o = { matches: 0 };
     for (const k of FIELDS) o[k] = 0;
@@ -83,6 +89,14 @@ async function main() {
             if (Number.isFinite(v)) c[k] += v;
             if (Number.isFinite(ov)) c.against[k] += ov;
           }
+          const row = { f: f.id, gw: f.gw, t: team.fpl, opp: (team === f.home ? f.away : f.home).fpl, home: team === f.home ? 1 : 0 };
+          for (const k of FIELDS) {
+            const v = Number(own[k]);
+            row[k] = Number.isFinite(v) ? v : null;
+          }
+          const ov = Number(opp.total_scoring_att);
+          row.att_conceded = Number.isFinite(ov) ? ov : null;
+          perMatch.push(row);
           if (Number.isFinite(Number(own.ppda))) c.ppda_sum += Number(own.ppda);
           if (Number.isFinite(Number(own.possession_percentage))) c.possession_sum += Number(own.possession_percentage);
         }
@@ -102,6 +116,13 @@ async function main() {
   }
 
   await mkdir('data', { recursive: true });
+  await writeFile('data/club-matches.json', JSON.stringify({
+    generated_at: new Date().toISOString(),
+    source: 'Premier League official match stats (Opta), one row per club per match',
+    fields: FIELDS,
+    rows: perMatch,
+  }));
+  console.log(`wrote data/club-matches.json — ${perMatch.length} club-match rows`);
   await writeFile('data/clubs-stats.json', JSON.stringify({
     generated_at: new Date().toISOString(),
     source: 'Premier League official match stats (Opta), summed over every played match',
