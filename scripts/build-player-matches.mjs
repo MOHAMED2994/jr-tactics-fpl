@@ -29,6 +29,8 @@ async function main() {
   const matches = await read('data/matches.json');
   const shots = await read('/tmp/matchshots.json');
   const touches = await read('/tmp/touches.json');
+  let fmExtra = { matches: {} };
+  try { fmExtra = await read('/tmp/fm-player-matches.json'); } catch (e) { console.warn('no per-match FotMob stats yet:', e.message); }
   const bf = await read('/tmp/bf_partial_saved.json');
   const fmTeams = await read('/tmp/fm_teams.json');
   const links = await read('/tmp/shotmap_links_final.json');
@@ -82,7 +84,7 @@ async function main() {
   const bump = (fx, fplId, field, value) => {
     if (fx == null || !fplId) return;
     extra[fx] = extra[fx] || {};
-    const row = extra[fx][fplId] = extra[fx][fplId] || { sh: 0, ibox: 0, tb: 0 };
+    const row = extra[fx][fplId] = extra[fx][fplId] || { sh: 0, ibox: 0, tb: 0, sot: 0, ch: 0, bcc: 0, bcm: 0, npxg: 0, spg: 0 };
     row[field] += Number(value) || 0;
   };
   for (const [fmId, perPlayer] of Object.entries(shots.matches || {})) {
@@ -104,6 +106,22 @@ async function main() {
       bump(fx, fplId, 'tb', value);
     }
   }
+  // shots on target, chances created, big chances, non-penalty xG, set-piece goals
+  const FM_FIELDS = { sot: 'sot', ch: 'ch', bcc: 'bcc', bcm: 'bcm', npxg: 'npxg', spg: 'spg' };
+  let fmMatches = 0;
+  for (const [fmId, perPlayer] of Object.entries(fmExtra.matches || {})) {
+    const fx = fixtureOf[fmId];
+    if (fx == null) continue;
+    fmMatches += 1;
+    for (const [pid, rec] of Object.entries(perPlayer || {})) {
+      const fplId = fplByPid.get(String(pid));
+      if (!fplId) continue;
+      for (const [src, dst] of Object.entries(FM_FIELDS)) {
+        if (rec[src] != null) bump(fx, fplId, dst, rec[src]);
+      }
+    }
+  }
+  console.log(`per-match FotMob stats merged for ${fmMatches} matches`);
 
   const squad = await read('data/players.json');
   const teamOf = {};
@@ -122,7 +140,7 @@ async function main() {
       const teamId = teamOf[fplId];
       const fixture = byTeams.get(`${at(r, 'round')}|${teamId}|${at(r, 'opponent_team')}|${at(r, 'was_home') ? 1 : 0}`) || at(r, 'fixture');
       const fixtureRow = extra[fixture] || null;
-      const ex = fixtureRow ? (fixtureRow[fplId] || { sh: 0, ibox: 0, tb: 0 }) : null;
+      const ex = fixtureRow ? (fixtureRow[fplId] || { sh: 0, ibox: 0, tb: 0, sot: 0, ch: 0, bcc: 0, bcm: 0, npxg: 0, spg: 0 }) : null;
       const covered = !!fixtureRow && (at(r, 'minutes') || 0) > 0;
       if (covered) withShots += 1;
       if (covered && ex.tb) withTouches += 1;
@@ -150,6 +168,12 @@ async function main() {
         covered ? ex.sh : null,               // 20 shots
         covered ? ex.ibox : null,             // 21 shots inside the box
         covered ? ex.tb : null,               // 22 touches in the opposition box
+        covered ? ex.sot : null,              // 23 shots on target
+        covered ? ex.ch : null,               // 24 chances created
+        covered ? ex.bcc : null,              // 25 big chances created
+        covered ? ex.bcm : null,              // 26 big chances missed
+        covered ? ex.npxg : null,             // 27 non-penalty xG
+        covered ? ex.spg : null,              // 28 set-piece goals
       ]);
       rows += 1;
     }
@@ -160,7 +184,7 @@ async function main() {
     generated_at: new Date().toISOString(),
     max_gw: history.maxGw,
     columns: ['gw', 'fixture', 'home', 'opp', 'min', 'pts', 'g', 'a', 'xg', 'xa', 'xgi', 'bon', 'bps',
-      'sv', 'cs', 'gc', 'dc', 'st', 'yc', 'rc', 'sh', 'ibox', 'tb'],
+      'sv', 'cs', 'gc', 'dc', 'st', 'yc', 'rc', 'sh', 'ibox', 'tb', 'sot', 'ch', 'bcc', 'bcm', 'npxg', 'spg'],
     players,
   }));
 
