@@ -1496,7 +1496,7 @@ function renderMatchStrip() {
     let status;
     if (isLive) {
       const minute = (lv && lv.detail === 'HT') ? t('fx_ht') : ((lv && lv.clock) || `${f.m}'`);
-      status = `<span class="fx-ko"><span class="fx-live"><i></i>${esc(minute)}</span></span>`;
+      status = `<span class="fx-ko"><span class="fx-live" dir="ltr"><i></i>${esc(minute)}</span></span>`;
     } else if (finished && started) {
       status = `<span class="fx-ko"><span class="fx-ft">${esc(t('fx_ft'))}</span></span>`;
     } else {
