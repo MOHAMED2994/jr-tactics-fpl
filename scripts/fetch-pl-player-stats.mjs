@@ -57,6 +57,11 @@ async function ranked(entity) {
 async function main() {
   const players = {};
   const found = {};
+  // The ranked feed lists only players with a value, so a player who took no
+  // shot and missed no big chance is simply absent. Fill every entity with 0
+  // for anyone the feed does mention, so the table shows a real 0 rather than
+  // an empty cell for a count that genuinely happened zero times.
+  const allKeys = Object.values(ENTITIES);
   for (const [entity, key] of Object.entries(ENTITIES)) {
     const rows = await ranked(entity);
     found[key] = rows.length;
@@ -67,6 +72,9 @@ async function main() {
       const rec = players[opta] || (players[opta] = {});
       rec[key] = row.value;
     }
+  }
+  for (const rec of Object.values(players)) {
+    for (const key of allKeys) if (rec[key] == null) rec[key] = 0;
   }
   await mkdir('data', { recursive: true });
   await writeFile('data/pl-players.json', JSON.stringify({

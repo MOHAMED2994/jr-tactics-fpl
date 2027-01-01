@@ -96,6 +96,8 @@ function trimPlayer(p) {
     bps: p.bps,
     ict: num(p.ict_index),
     sv: p.saves,
+    dc: p.defensive_contribution == null ? 0 : p.defensive_contribution,
+    xgi: num(p.expected_goal_involvements),
     yc: p.yellow_cards,
     rc: p.red_cards,
     tin: p.transfers_in_event,
@@ -213,6 +215,7 @@ async function main() {
   const meta = {
     generated_at: new Date().toISOString(),
     source: usedFallback ? 'fallback' : 'direct',
+    fingerprint: process.env.JR_FINGERPRINT || null,
     season: `${seasonStart}/${String((seasonStart + 1) % 100).padStart(2, '0')}`,
     current_event: current ? current.id : null,
     next_event: next ? next.id : null,

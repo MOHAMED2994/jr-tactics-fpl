@@ -1,10 +1,11 @@
 {
-  "generated_at": "2027-01-01T18:03:08.571Z",
+  "generated_at": "2027-01-01T19:30:20.064Z",
   "source": "direct",
+  "fingerprint": "16514:353986:1144:68124:489:18:180",
   "season": "2026/27",
-  "current_event": 18,
-  "next_event": 19,
-  "total_players": 11523564,
+  "current_event": 19,
+  "next_event": 20,
+  "total_players": 11524151,
   "events": [
     {
       "id": 1,
@@ -181,7 +182,7 @@
       "name": "Gameweek 18",
       "deadline": "2026-12-29T18:00:00Z",
       "finished": true,
-      "is_current": true,
+      "is_current": false,
       "is_next": false,
       "avg": 56,
       "high": 140
@@ -191,8 +192,8 @@
       "name": "Gameweek 19",
       "deadline": "2027-01-01T18:30:00Z",
       "finished": false,
-      "is_current": false,
-      "is_next": true,
+      "is_current": true,
+      "is_next": false,
       "avg": 0,
       "high": null
     },
@@ -202,7 +203,7 @@
       "deadline": "2027-01-05T18:00:00Z",
       "finished": false,
       "is_current": false,
-      "is_next": false,
+      "is_next": true,
       "avg": 0,
       "high": null
     },

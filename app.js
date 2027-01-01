@@ -34,6 +34,7 @@ const S = {
   matches: null,
   matchTeams: {},
   plPlayers: null,
+  shotmap: null,
   match: { h: null, a: null, period: 3, mode: 'pos' },
 };
 
@@ -67,8 +68,9 @@ const I18N = {
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
-    shots: 'تسديدات', sot: 'على المرمى', chances_created: 'صناعة الفرص', big_created: 'فرص كبيرة',
+    shots: 'تسديدات', sot: 'على المرمى', ibox: 'داخل الصندوق', chances_created: 'صناعة الفرص', big_created: 'فرص كبيرة',
     big_missed: 'فرص مهدرة', pen_goals: 'أهداف جزاء', def_contrib: 'مساهمات دفاعية',
+    sp_goals: 'أهداف ثابتة', npxg: 'npxG',
     tackles: 'تدخلات', interceptions: 'اعتراضات', own: 'نسبة الاختيار', min: 'دقائق',
     pts: 'نقاط', price: 'السعر', cs: 'شباك نظيفة', gc: 'أهداف مستقبلة', saves: 'تصديات',
     xgi: 'xGI', xa: 'xA', g: 'أهداف', assists: 'أسيطر',
@@ -150,8 +152,9 @@ const I18N = {
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
-    shots: 'Shots', sot: 'On target', chances_created: 'Chances created', big_created: 'Big chances',
+    shots: 'Shots', sot: 'On target', ibox: 'In box', chances_created: 'Chances created', big_created: 'Big chances',
     big_missed: 'Big chances missed', pen_goals: 'Penalty goals', def_contrib: 'Def. contribution',
+    sp_goals: 'Set-piece goals', npxg: 'npxG',
     tackles: 'Tackles', interceptions: 'Interceptions', own: 'Owned', min: 'Minutes',
     pts: 'Points', price: 'Price', cs: 'Clean sheets', gc: 'Conceded', saves: 'Saves',
     xgi: 'xGI', xa: 'xA', g: 'Goals', assists: 'Assists',
@@ -262,6 +265,10 @@ async function boot() {
       S.plPlayers = (d && d.players) || null;
       renderPlayerTable();
     }).catch((e) => console.warn('pl players', e));
+    getJSON('data/shotmap.json', 20000).then((d) => {
+      S.shotmap = (d && d.players) || null;
+      renderPlayerTable();
+    }).catch((e) => console.warn('shotmap', e));
     getJSON('data/history.json', 20000).then((h) => {
       S.history = h;
       S.history.maxGw = histMaxGw();
@@ -524,21 +531,19 @@ const COLS = [
   { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', pin: true, hide: 'hide-sm' },
   { key: 'photo', label: '', group: 'base', pin: true, photo: true },
   { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'sp_goals', label: 'sp_goals', sortable: true, group: 'att', fmt: 'n', src: 'sm' },
   { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f2' },
+  { key: 'npxg', label: 'npxg', sortable: true, group: 'att', fmt: 'f2', src: 'sm' },
   { key: 'xgi', label: 'xgi', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'shots', label: 'shots', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
   { key: 'shots_on_target', label: 'sot', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'ibox', label: 'ibox', sortable: true, group: 'att', fmt: 'n', src: 'sm' },
   { key: 'chances_created', label: 'chances_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
   { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'big_chances_created', label: 'big_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
   { key: 'big_chances_missed', label: 'big_missed', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
-  { key: 'penalty_goals', label: 'pen_goals', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
   { key: 'dc', label: 'def_contrib', sortable: true, group: 'def', fmt: 'n' },
   { key: 'sv', label: 'saves', sortable: true, group: 'def', fmt: 'n' },
-  { key: 'tackles', label: 'tackles', sortable: true, group: 'def', fmt: 'n', src: 'pl' },
-  { key: 'interceptions', label: 'interceptions', sortable: true, group: 'def', fmt: 'n', src: 'pl' },
-  { key: 'cs', label: 'cs', sortable: true, group: 'def', fmt: 'n' },
-  { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n' },
 ];
 
 /* Which columns show depends on the all / attack / defence toggle; the pinned
@@ -549,6 +554,7 @@ function visibleCols() {
   return COLS.filter((c) => {
     if (c.pin) return true;
     if (c.src === 'pl' && periodActive) return false;   // season totals only
+    if (c.src === 'sm' && periodActive) return false;   // shot maps are season totals too
     return side === 'all' || c.group === side;
   });
 }
@@ -556,6 +562,23 @@ function visibleCols() {
 function plStat(p, key) {
   const rec = S.plPlayers && p.code != null ? S.plPlayers[String(p.code)] : null;
   return rec && rec[key] != null ? rec[key] : null;
+}
+
+/* Shot-map columns are keyed by FPL element id: shots, shots on target, shots
+   inside the box, xG, xGOT, npxG, goals, set-piece goals, penalty goals. */
+function smStat(p, key) {
+  const rec = S.shotmap && p.id != null ? S.shotmap[String(p.id)] : null;
+  return rec && rec[key] != null ? rec[key] : null;
+}
+
+/* One accessor for both the table and the sort, so a column never sorts on a
+   different number from the one it shows. */
+function colValue(p, c, st) {
+  if (c.src === 'pl') return plStat(p, c.key);
+  if (c.src === 'sm') return smStat(p, c.key);
+  if (st && st[c.key] != null) return st[c.key];
+  if (c.key === 'xgi' && p.xgi == null) return (p.xg || 0) + (p.xa || 0);
+  return p[c.key];
 }
 
 function renderPlayerHead() {
@@ -606,15 +629,12 @@ function applyFilters() {
   const periodActive = f.period !== 'all' || f.venue !== 'all' || f.per90 || f.playedOnly;
   const val = (p) => {
     if (key === 'name') return p.n.toLowerCase();
-    if (periodActive) {
-      const st = statOf(p);
-      if (st && st[key] != null) return Number(st[key]);
-    }
     if (key === 'fdr') {
       const fx = nextFixtures(p.t, 5);
       return fx.length ? fx.reduce((s, x) => s + x.diff, 0) / fx.length : 9;
     }
-    const v = p[key];
+    const col = COLS.find((c) => c.key === key);
+    const v = col ? colValue(p, col, periodActive ? statOf(p) : null) : p[key];
     return v == null || v === '' ? -999 : Number(v);
   };
   S.view.sort((a, b) => {
@@ -656,7 +676,8 @@ function renderPlayerTable() {
       if (c.key === 'own') return `<td class="num dim${pinCls}${hideCls}">${fmt1(p.own)}%</td>`;
       let raw;
       if (c.src === 'pl') raw = plStat(p, c.key);
-      else raw = st && st[c.key] != null ? st[c.key] : p[c.key];
+      else if (c.src === 'sm') raw = smStat(p, c.key);
+      else raw = st && st[c.key] != null ? st[c.key] : colValue(p, c, st);
       const body = fmtCell(c.fmt, raw);
       const cls = `num${c.key === 'pts' ? '' : ' dim'}${pinCls}${c.hide ? ' ' + c.hide : ''}`;
       return `<td class="${cls}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
