@@ -668,8 +668,22 @@ function applyFilters() {
 function syncTableVars() {
   const bar = document.querySelector('.topbar');
   if (bar) document.documentElement.style.setProperty('--topbar-h', bar.offsetHeight + 'px');
-  const cell = document.querySelector('#pbody td.p-cell');
-  if (cell) document.documentElement.style.setProperty('--pin-w', cell.offsetWidth + 'px');
+  // The floating player/club column covers the end of the row. The spacer has to be
+  // exactly as wide as the space left over once the pin and the last column are on
+  // screen, otherwise the last column either hides under the pin or wastes the width.
+  const measure = (wrapSel, cellSel, rowSel, prop) => {
+    const wrap = document.querySelector(wrapSel);
+    const cell = document.querySelector(cellSel);
+    const row = document.querySelector(rowSel);
+    if (!wrap || !cell || !row) return;
+    const cells = [...row.children];
+    const last = cells[cells.length - 2];
+    const lastW = last ? last.getBoundingClientRect().width : 60;
+    const spacer = Math.max(0, Math.round(wrap.clientWidth - cell.offsetWidth - lastW - 4));
+    document.documentElement.style.setProperty(prop, spacer + 'px');
+  };
+  measure('#view-players .table-wrap', '#pbody td.p-cell', '#pbody tr', '--pin-w');
+  measure('#view-clubs .table-wrap', '#cbody td.p-cell', '#cbody tr', '--pin-w-clubs');
 }
 window.addEventListener('resize', () => requestAnimationFrame(syncTableVars));
 
@@ -1065,6 +1079,8 @@ function setTab(tab, fromHash) {
   if (!fromHash && history.replaceState) history.replaceState(null, '', '#' + tab);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (tab === 'team') ensureTeam();
+  // a hidden table measures as zero, so the pin and spacer are re-measured on show
+  requestAnimationFrame(() => requestAnimationFrame(syncTableVars));
 }
 
 function ensureTeam() {
