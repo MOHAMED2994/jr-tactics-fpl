@@ -674,7 +674,7 @@ function colValue(p, c, st) {
 function renderPlayerHead() {
   $('#phead').innerHTML = visibleCols().map((c) => {
     const active = S.sort.key === c.key;
-    return `<th class="${c.cls || ''} ${c.pin ? 'pinned' : ''} ${c.hide || ''} ${c.sortable ? 'sortable' : ''} ${active ? 'is-sorted' : ''}" data-sort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (S.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
+    return `<th class="${c.cls || ''} ${c.pin ? 'pinned' : ''} ${c.hide || ''} ${c.sortable ? 'sortable' : ''} ${active ? 'is-sorted' : ''}" data-sort="${c.key}">${esc(t(c.label))}<svg class="arrow" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">${active ? (S.sort.dir > 0 ? '<path d="M6 2.2 9.4 7H2.6z" fill="currentColor"/>' : '<path d="M6 9.8 2.6 5h6.8z" fill="currentColor"/>') : '<path d="M3.6 4.6 6 2.2l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.6 7.4 6 9.8l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>'}</svg></th>`;
   }).join('') + '<th class="pin-spacer" aria-hidden="true"></th>';
 }
 
@@ -803,7 +803,7 @@ function renderPlayerTable() {
       else raw = st && st[c.key] != null ? st[c.key] : colValue(p, c, st);
       const body = fmtCell(c.fmt, raw);
       const cls = `num${c.key === 'pts' ? '' : ' dim'}${pinCls}${c.hide ? ' ' + c.hide : ''}`;
-      return `<td class="${cls}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
+      return `<td class="${cls}">${body}</td>`;
     }).join('');
     return `<tr data-id="${p.id}">${cells}<td class="pin-spacer" aria-hidden="true"></td></tr>`;
   });
@@ -876,7 +876,7 @@ function renderClubsTable() {
   const cols = clubCols();
   $('#chead').innerHTML = cols.map((c) => {
     const active = S.clubSort.key === c.key;
-    return `<th class="${c.cls || ''} ${c.sortable ? 'sortable' : ''} ${c.hide || ''} ${active ? 'is-sorted' : ''}" data-csort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
+    return `<th class="${c.cls || ''} ${c.sortable ? 'sortable' : ''} ${c.hide || ''} ${active ? 'is-sorted' : ''}" data-csort="${c.key}">${esc(t(c.label))}<svg class="arrow" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">${active ? (dir > 0 ? '<path d="M6 2.2 9.4 7H2.6z" fill="currentColor"/>' : '<path d="M6 9.8 2.6 5h6.8z" fill="currentColor"/>') : '<path d="M3.6 4.6 6 2.2l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.6 7.4 6 9.8l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>'}</svg></th>`;
   }).join('') + '<th class="pin-spacer" aria-hidden="true"></th>';
 
   $('#cbody').innerHTML = list.map((r) => {
@@ -914,7 +914,20 @@ function renderClubs() {
   if (!S.ready) return;
   renderClubsTable();
 
-  $('#clubs-grid').innerHTML = S.teams.map((tm) => {
+  // venue capsule: clubs whose next fixture is home or away
+  const venueSeg = $('#club-venue-seg');
+  if (venueSeg) {
+    if (!S.clubVenue) S.clubVenue = 'all';
+    venueSeg.innerHTML = [['all', t('all')], ['H', t('venue_home')], ['A', t('venue_away')]].map(([k, label]) =>
+      `<button class="${S.clubVenue === k ? 'is-active' : ''}" type="button" data-venue="${k}">${esc(label)}</button>`).join('');
+  }
+  const venueOf = (id) => {
+    const f = nextFixtures(id, 1)[0];
+    return f ? (f.home ? 'H' : 'A') : null;
+  };
+  const teams = S.teams.filter((tm) => S.clubVenue === 'all' || venueOf(tm.id) === S.clubVenue);
+
+  $('#clubs-grid').innerHTML = teams.map((tm) => {
     const fx = nextFixtures(tm.id, 5);
     return `<article class="club-card">
       <div class="club-head">
@@ -924,7 +937,7 @@ function renderClubs() {
       <div class="club-fixtures">
         ${fx.length ? fx.map((f) => `<div class="fx-row">
           <span class="gw">${esc(t('gw'))} ${f.e}</span>
-          <span class="opp"><b>${esc(S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?')}</b><span class="ha">${f.home ? 'H' : 'A'}</span></span>
+          <span class="opp">${S.teamMap[f.opp] ? `<img class="fx-opp-crest" src="${BADGE(S.teamMap[f.opp].code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />` : ''}<b>${esc(S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?')}</b><span class="ha">${f.home ? 'H' : 'A'}</span></span>
           <span class="diff ${diffClass(f.diff)}">${f.diff}</span>
         </div>`).join('') : `<div class="fx-row"><span class="opp muted">${esc(t('no_data'))}</span></div>`}
       </div>
@@ -1269,6 +1282,13 @@ function bindUI() {
   // clubs: search, all / attack / defence toggle, sorting
   const clubSearch = $('#club-search');
   if (clubSearch) clubSearch.addEventListener('input', (e) => { S.clubQuery = e.target.value; renderClubsTable(); });
+  const clubVenue = $('#club-venue-seg');
+  if (clubVenue) clubVenue.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-venue]');
+    if (!b) return;
+    S.clubVenue = b.dataset.venue;
+    renderClubs();
+  });
   const clubSeg = $('#club-side-seg');
   if (clubSeg) {
     clubSeg.innerHTML = [['all', t('all_word')], ['att', t('side_att')], ['def', t('side_def')]]
