@@ -524,7 +524,6 @@ function initPeriodControls() {
    toggle. `src: 'pl'` columns come from the Premier League feed and are season
    totals only, so they are dropped when a period or venue filter is active. */
 const COLS = [
-  { key: 'photo', label: '', group: 'base', pin: true, photo: true },
   { key: 'name', label: 'player', cls: 'p-cell', sortable: true, group: 'base', pin: true },
   { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'pts', pin: true },
   { key: 'c', label: 'price', sortable: true, group: 'base', fmt: 'price', pin: true },
@@ -585,7 +584,7 @@ function renderPlayerHead() {
   $('#phead').innerHTML = visibleCols().map((c) => {
     const active = S.sort.key === c.key;
     return `<th class="${c.cls || ''} ${c.pin ? 'pinned' : ''} ${c.hide || ''} ${c.sortable ? 'sortable' : ''} ${active ? 'is-sorted' : ''}" data-sort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (S.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
-  }).join('');
+  }).join('') + '<th class="pin-spacer" aria-hidden="true"></th>';
 }
 
 function fmtCell(kind, v) {
@@ -645,6 +644,17 @@ function applyFilters() {
   });
 }
 
+/* The sticky table header has to clear the sticky topbar, and the last column
+   needs to scroll clear of the floating player column. Both depend on sizes the
+   CSS cannot know, so measure them once per render and on resize. */
+function syncTableVars() {
+  const bar = document.querySelector('.topbar');
+  if (bar) document.documentElement.style.setProperty('--topbar-h', bar.offsetHeight + 'px');
+  const cell = document.querySelector('#pbody td.p-cell');
+  if (cell) document.documentElement.style.setProperty('--pin-w', cell.offsetWidth + 'px');
+}
+window.addEventListener('resize', () => requestAnimationFrame(syncTableVars));
+
 function renderPlayerTable() {
   if (!S.ready) return;
   applyFilters();
@@ -664,9 +674,17 @@ function renderPlayerTable() {
     const cells = cols.map((c) => {
       if (c.key === 'name') {
         return `<td class="p-cell pinned">
-        <span class="p-name">${esc(p.n)}</span>
-        <span class="p-sub"><span class="pos pos-${p.p}">${esc(posLabel(p.p))}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
-        ${dots}
+        <div class="p-row">
+          <span class="p-photo-wrap">
+            <span class="p-photo-ph">${esc((p.n || '?').slice(0, 1))}</span>
+            <img class="p-photo-inline" src="${PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.display='none'" />
+          </span>
+          <div class="p-txt">
+            <span class="p-name">${esc(p.n)}</span>
+            <span class="p-sub"><span class="pos pos-${p.p}">${esc(posLabel(p.p))}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
+            ${dots}
+          </div>
+        </div>
       </td>`;
       }
       const pinCls = c.pin ? ' pinned' : '';
@@ -682,9 +700,10 @@ function renderPlayerTable() {
       const cls = `num${c.key === 'pts' ? '' : ' dim'}${pinCls}${c.hide ? ' ' + c.hide : ''}`;
       return `<td class="${cls}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
     }).join('');
-    return `<tr data-id="${p.id}">${cells}</tr>`;
+    return `<tr data-id="${p.id}">${cells}<td class="pin-spacer" aria-hidden="true"></td></tr>`;
   });
   $('#pbody').innerHTML = rows.join('');
+  requestAnimationFrame(syncTableVars);
   const count = $('#player-count');
   if (count) count.textContent = t('count_results', { n: fmtN(S.view.length) });
   const state = $('#players-state');
