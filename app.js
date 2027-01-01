@@ -35,6 +35,10 @@ const S = {
   matchTeams: {},
   plPlayers: null,
   shotmap: null,
+  clubs: null,
+  clubQuery: '',
+  clubSide: 'all',
+  clubSort: { key: 'pts', dir: -1 },
   match: { h: null, a: null, period: 3, mode: 'pos' },
 };
 
@@ -71,6 +75,11 @@ const I18N = {
     shots: 'تسديدات', sot: 'على المرمى', ibox: 'داخل الصندوق', chances_created: 'صناعة الفرص', big_created: 'فرص كبيرة',
     big_missed: 'فرص مهدرة', pen_goals: 'أهداف جزاء', def_contrib: 'مساهمات دفاعية',
     sp_goals: 'أهداف ثابتة', npxg: 'npxG',
+    club: 'الأندية', club_search_ph: 'ابحث عن فريق', all_word: 'الكل',
+    atk_strength: 'قوة الهجوم', def_strength: 'قوة الدفاع', open_goals: 'أهداف مفتوح',
+    pen_goals_for: 'ضربات جزاء له', open_conceded: 'مستقبلة مفتوح', sp_conceded: 'مستقبلة ثابتة',
+    pen_against: 'جزاء عليه', xgc: 'xGC', shots_faced: 'تسديدات مستقبلة', ibox_faced: 'مستقبلة داخل الصندوق',
+    chances_faced: 'فرص مستقبلة', big_faced: 'فرص كبيرة مستقبلة', touches_faced: 'لمسات مستقبلة', ppda: 'PPDA',
     tackles: 'تدخلات', interceptions: 'اعتراضات', own: 'نسبة الاختيار', min: 'دقائق',
     pts: 'نقاط', price: 'السعر', cs: 'شباك نظيفة', gc: 'أهداف مستقبلة', saves: 'تصديات',
     xgi: 'xGI', xa: 'xA', g: 'أهداف', assists: 'أسيطر',
@@ -155,6 +164,11 @@ const I18N = {
     shots: 'Shots', sot: 'On target', ibox: 'In box', chances_created: 'Chances created', big_created: 'Big chances',
     big_missed: 'Big chances missed', pen_goals: 'Penalty goals', def_contrib: 'Def. contribution',
     sp_goals: 'Set-piece goals', npxg: 'npxG',
+    club: 'Club', club_search_ph: 'Search for a club', all_word: 'All',
+    atk_strength: 'Attack strength', def_strength: 'Defence strength', open_goals: 'Open-play goals',
+    pen_goals_for: 'Penalties for', open_conceded: 'Open-play conceded', sp_conceded: 'Set-piece conceded',
+    pen_against: 'Penalties against', xgc: 'xGC', shots_faced: 'Shots faced', ibox_faced: 'In box faced',
+    chances_faced: 'Chances faced', big_faced: 'Big chances faced', touches_faced: 'Touches faced', ppda: 'PPDA',
     tackles: 'Tackles', interceptions: 'Interceptions', own: 'Owned', min: 'Minutes',
     pts: 'Points', price: 'Price', cs: 'Clean sheets', gc: 'Conceded', saves: 'Saves',
     xgi: 'xGI', xa: 'xA', g: 'Goals', assists: 'Assists',
@@ -269,6 +283,10 @@ async function boot() {
       S.shotmap = (d && d.players) || null;
       renderPlayerTable();
     }).catch((e) => console.warn('shotmap', e));
+    getJSON('data/clubs.json', 20000).then((d) => {
+      S.clubs = d || null;
+      renderClubs();
+    }).catch((e) => console.warn('clubs', e));
     getJSON('data/history.json', 20000).then((h) => {
       S.history = h;
       S.history.maxGw = histMaxGw();
@@ -715,27 +733,90 @@ function renderPlayerTable() {
 }
 
 /* ---------------------------------------------------------------- clubs */
+/* The clubs tab mirrors the players tab: same card, same table shape, same
+   sortable headers, same all / attack / defence toggle. Only the statistics
+   differ, because a club's numbers are about what it creates and what it
+   concedes rather than what one player did. */
+const CLUB_COLS = [
+  { key: 'name', label: 'club', cls: 'p-cell', sortable: true, group: 'base', pin: true },
+  { key: 'pts', label: 'points', sortable: true, group: 'base', pin: true },
+  { key: 'played', label: 'played', sortable: true, group: 'base', pin: true, hide: 'hide-sm' },
+  { key: 'goals', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'open_goals', label: 'open_goals', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'pen_goals', label: 'pen_goals_for', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f1' },
+  { key: 'shots', label: 'shots', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'sot', label: 'sot', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'ibox', label: 'ibox', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'chances', label: 'chances_created', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'big_created', label: 'big_created', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'big_missed', label: 'big_missed', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'atk', label: 'atk_strength', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'open_gc', label: 'open_conceded', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'sp_gc', label: 'sp_conceded', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'pen_against', label: 'pen_against', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'xgc', label: 'xgc', sortable: true, group: 'def', fmt: 'f1' },
+  { key: 'shots_faced', label: 'shots_faced', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'ibox_faced', label: 'ibox_faced', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'chances_faced', label: 'chances_faced', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'big_faced', label: 'big_faced', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'touches_faced', label: 'touches_faced', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'ppda', label: 'ppda', sortable: true, group: 'def', fmt: 'f2' },
+  { key: 'def', label: 'def_strength', sortable: true, group: 'def', fmt: 'n' },
+];
+
+function clubCols() {
+  return CLUB_COLS.filter((c) => c.pin || S.clubSide === 'all' || c.group === S.clubSide);
+}
+
+function renderClubsTable() {
+  if (!S.ready) return;
+  const rowsData = S.clubs ? Object.values(S.clubs.teams) : [];
+  const q = (S.clubQuery || '').trim().toLowerCase();
+  const list = rowsData.filter((r) => !q || r.name.toLowerCase().includes(q) || (r.short || '').toLowerCase().includes(q));
+  const key = S.clubSort.key, dir = S.clubSort.dir;
+  list.sort((a, b) => {
+    const va = a[key], vb = b[key];
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === 'string') return va.localeCompare(vb) * dir;
+    if (va === vb) return b.pts - a.pts;
+    return (va - vb) * dir;
+  });
+
+  const cols = clubCols();
+  $('#chead').innerHTML = cols.map((c) => {
+    const active = S.clubSort.key === c.key;
+    return `<th class="${c.cls || ''} ${c.sortable ? 'sortable' : ''} ${c.hide || ''} ${active ? 'is-sorted' : ''}" data-csort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
+  }).join('') + '<th class="pin-spacer" aria-hidden="true"></th>';
+
+  $('#cbody').innerHTML = list.map((r) => {
+    const tm = S.teamMap[r.id];
+    const badge = tm ? BADGE(tm.code) : '';
+    const cells = cols.map((c) => {
+      if (c.key === 'name') {
+        return `<td class="p-cell pinned">
+          <div class="p-row">
+            <img class="club-badge-inline" src="${badge}" alt="" loading="lazy" onerror="this.style.display='none'" />
+            <div class="p-txt"><span class="p-name">${esc(r.name)}</span><span class="p-sub"><span class="pos">${r.pos}</span><span class="team-short">${esc(r.short)}</span></span></div>
+          </div></td>`;
+      }
+      const v = r[c.key];
+      const body = c.fmt === 'f1' ? fmt1(v) : c.fmt === 'f2' ? fmt2(v) : fmtN(v);
+      return `<td class="num${c.key === 'pts' ? '' : ' dim'} ${c.hide || ''}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
+    }).join('');
+    return `<tr data-club="${r.id}">${cells}<td class="pin-spacer" aria-hidden="true"></td></tr>`;
+  }).join('');
+
+  const count = $('#club-count');
+  if (count) count.textContent = t('count_results', { n: fmtN(list.length) });
+  requestAnimationFrame(syncTableVars);
+}
+
 function renderClubs() {
   if (!S.ready) return;
-  const head = $('#chead');
-  head.innerHTML = `<tr>
-    <th style="text-align:start">#</th>
-    <th style="text-align:start">${esc(t('clubs'))}</th>
-    <th>${esc(t('played'))}</th><th class="hide-sm">${esc(t('won'))}</th><th class="hide-sm">${esc(t('drawn'))}</th><th class="hide-sm">${esc(t('lost'))}</th>
-    <th>${esc(t('gd'))}</th><th>${esc(t('points'))}</th><th>${esc(t('form'))}</th>
-  </tr>`;
-  $('#cbody').innerHTML = S.teams.map((tm) => `
-    <tr>
-      <td style="text-align:start"><span class="pos-badge">${tm.pos}</span></td>
-      <td class="club-cell"><span class="club-in"><img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><span>${esc(tm.name)}</span></span></td>
-      <td class="num dim">${tm.played}</td>
-      <td class="num dim hide-sm">${tm.win}</td>
-      <td class="num dim hide-sm">${tm.draw}</td>
-      <td class="num dim hide-sm">${tm.loss}</td>
-      <td class="num dim"><span dir="ltr">${tm.gd > 0 ? '+' + tm.gd : tm.gd}</span></td>
-      <td class="num"><b>${tm.pts}</b></td>
-      <td><span class="form-dots">${(tm.form || '').split('').slice(-5).map((c) => `<i class="${c === 'W' ? 'w' : c === 'D' ? 'd' : 'l'}">${c}</i>`).join('')}</span></td>
-    </tr>`).join('');
+  renderClubsTable();
 
   $('#clubs-grid').innerHTML = S.teams.map((tm) => {
     const fx = nextFixtures(tm.id, 5);
@@ -1054,6 +1135,37 @@ function bindUI() {
     $('#price-filter').value = 'all';
     $$('button', seg).forEach((x) => x.classList.toggle('is-active', x.dataset.pos === 'all'));
     renderPlayerTable();
+  });
+
+  // clubs: search, all / attack / defence toggle, sorting
+  const clubSearch = $('#club-search');
+  if (clubSearch) clubSearch.addEventListener('input', (e) => { S.clubQuery = e.target.value; renderClubsTable(); });
+  const clubSeg = $('#club-side-seg');
+  if (clubSeg) {
+    clubSeg.innerHTML = [['all', t('all_word')], ['att', t('side_att')], ['def', t('side_def')]]
+      .map(([k, label]) => `<button type="button" data-cside="${k}" class="${S.clubSide === k ? 'is-active' : ''}">${esc(label)}</button>`).join('');
+    clubSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cside]'); if (!b) return;
+      S.clubSide = b.dataset.cside;
+      $$('[data-cside]', clubSeg).forEach((x) => x.classList.toggle('is-active', x.dataset.cside === S.clubSide));
+      renderClubsTable();
+    });
+  }
+  const clubReset = $('#club-reset');
+  if (clubReset) clubReset.addEventListener('click', () => {
+    S.clubQuery = ''; S.clubSide = 'all';
+    if (clubSearch) clubSearch.value = '';
+    if (clubSeg) $$('[data-cside]', clubSeg).forEach((x) => x.classList.toggle('is-active', x.dataset.cside === 'all'));
+    renderClubsTable();
+  });
+  const chead = $('#chead');
+  if (chead) chead.addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-csort]');
+    if (!th) return;
+    const k = th.dataset.csort;
+    if (S.clubSort.key === k) S.clubSort.dir = -S.clubSort.dir;
+    else S.clubSort = { key: k, dir: k === 'name' ? 1 : -1 };
+    renderClubsTable();
   });
 
   // sorting

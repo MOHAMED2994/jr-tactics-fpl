@@ -19,7 +19,10 @@ data is mirrored into this repo instead.
 - **Players** — searchable, sortable table: price, points, form, points per match, minutes,
   goals, assists, xGI, ownership and the next five fixtures with difficulty. Filters for
   position, club and price band.
-- **Clubs** — the league table plus every club's next five fixtures with difficulty.
+- **Clubs** — every club as a sortable row, built the same way as the players table: position,
+  points and matches played pinned, then the club's own statistics in two groups (attack and
+  defence) behind an all / attack / defence toggle. Search by club. The next five fixtures with
+  difficulty sit below the table.
 - **My team** — enter any FPL entry ID: squad, gameweek and total points, overall rank,
   rank movement, chips and mini-leagues.
 
@@ -47,14 +50,50 @@ fixture.
 
 **What the page deliberately does not show**
 
-- **Per-player shot counts per match.** Neither feed publishes them. The Premier League's ranked
-  player endpoints ignore the fixture filter and return season totals (407 players for a single
-  fixture request), and no per-player match-stat endpoint exists. The position grid therefore
-  shows xG and each position's share of the xG instead of a shot count. Understat, FotMob,
-  SofaScore, FBref and ESPN were all checked as alternatives and none would serve shot-level data
-  to a server-side fetch at the time of writing.
-- **Team xG.** The Premier League team stats carry shots, box splits and big chances, but no xG
-  figure, so no team xG total is shown anywhere.
+- **Team xG from the Premier League feed.** That feed carries shots, box splits and big chances,
+  but no xG figure. Team xG is available, but only from the shot maps described below, which is
+  where the clubs tab takes it from.
+
+## Clubs tab
+
+One row per club, in the same shape as the players table: position, club badge, points and matches
+played pinned, then the statistics.
+
+**Attack group** — goals, open-play goals, penalties scored, xG, shots, shots on target, shots
+inside the box, chances created, big chances created, big chances missed, and قوة الهجوم.
+
+**Defence group** — goals conceded, open-play goals conceded, set-piece goals conceded, penalties
+conceded, xGC, shots faced, shots faced inside the box, chances faced, big chances faced, touches
+in the box faced, PPDA, and قوة الدفاع.
+
+### قوة الهجوم and قوة الدفاع
+
+These are two indices on one scale, defined as:
+
+```
+قوة الهجوم (attack) = 100 × (club xG per match ÷ league average xG per match)
+قوة الدفاع (defence) = 100 × (league average xGC per match ÷ club xGC per match)
+```
+
+100 is exactly league average. Above 100 is better than average on both, so the two numbers can be
+read against each other and against the league. They are built on xG and xGC rather than goals
+because goals carry finishing and goalkeeping noise; a club creating a lot and conceding little
+scores high on both even in a bad run of results. The league averages used are written into
+`data/clubs.json` under `strength`, so the index can be recomputed from the published data.
+
+**Sources for this tab**
+
+- Table, points, form: the FPL API.
+- Every per-club statistic, both for and against: the Premier League's own match statistics feed,
+  summed over all 180 played matches. A club's conceded numbers are the opponent's own numbers in
+  the same match, so both sides of the table use one definition.
+- xG, xGC, set-piece goals and penalties: FotMob shot maps, aggregated per club over the same
+  matches, because the league feed has no xG and no goal split by situation.
+
+**What this tab deliberately does not show**
+
+- Nothing from the requested club column set is missing. PPDA and touches in the box faced, which
+  are not in any player-level feed, both come from the per-match Opta payload.
 
 ## Files
 
