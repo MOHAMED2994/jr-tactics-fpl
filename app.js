@@ -33,6 +33,7 @@ const S = {
   deadlineTimer: null,
   matches: null,
   matchTeams: {},
+  plPlayers: null,
   match: { h: null, a: null, period: 3, mode: 'pos' },
 };
 
@@ -66,6 +67,11 @@ const I18N = {
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
+    shots: 'تسديدات', sot: 'على المرمى', chances_created: 'صناعة الفرص', big_created: 'فرص كبيرة',
+    big_missed: 'فرص مهدرة', pen_goals: 'أهداف جزاء', def_contrib: 'مساهمات دفاعية',
+    tackles: 'تدخلات', interceptions: 'اعتراضات', own: 'نسبة الاختيار', min: 'دقائق',
+    pts: 'نقاط', price: 'السعر', cs: 'شباك نظيفة', gc: 'أهداف مستقبلة', saves: 'تصديات',
+    xgi: 'xGI', xa: 'xA', g: 'أهداف', assists: 'أسيطر',
     ict: 'ICT', yellow: 'أصفر', red: 'أحمر',
     side_att: 'هجوم', side_def: 'دفاع', p_n: 'آخر {n} جولات',
     fx_note: 'بيتحدث تلقائيًا بعد الجولة · الجولة {gw} الجاية · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
@@ -144,6 +150,11 @@ const I18N = {
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
+    shots: 'Shots', sot: 'On target', chances_created: 'Chances created', big_created: 'Big chances',
+    big_missed: 'Big chances missed', pen_goals: 'Penalty goals', def_contrib: 'Def. contribution',
+    tackles: 'Tackles', interceptions: 'Interceptions', own: 'Owned', min: 'Minutes',
+    pts: 'Points', price: 'Price', cs: 'Clean sheets', gc: 'Conceded', saves: 'Saves',
+    xgi: 'xGI', xa: 'xA', g: 'Goals', assists: 'Assists',
     ict: 'ICT', yellow: 'Yellow', red: 'Red',
     side_att: 'Attack', side_def: 'Defence', p_n: 'Last {n} GWs',
     fx_note: 'Refreshes after each gameweek · next up gameweek {gw} · {n} matches · includes the latest matches and the full attacking and defensive numbers.',
@@ -246,6 +257,10 @@ async function boot() {
       getJSON('data/fixtures.json'),
     ]);
     getJSON('data/matches.json', 15000).then((m) => { loadMatchData(m); if (S.tab === 'match') renderMatch(); }).catch((e) => console.warn('matches', e));
+    getJSON('data/pl-players.json', 20000).then((d) => {
+      S.plPlayers = (d && d.players) || null;
+      renderPlayerTable();
+    }).catch((e) => console.warn('pl players', e));
     getJSON('data/history.json', 20000).then((h) => {
       S.history = h;
       S.history.maxGw = histMaxGw();
@@ -422,6 +437,7 @@ function statOf(p) {
     cr: scale(sum('creativity')),
     inf: scale(sum('influence')),
     sv: scale(sum('saves')),
+    dc: scale(sum('defensive_contribution')),
     cs: scale(sum('clean_sheets')),
     gc: scale(sum('goals_conceded')),
     yc: scale(sum('yellow_cards')),
@@ -496,46 +512,56 @@ function initPeriodControls() {
 }
 
 /* --------------------------------------------------------------- players */
+/* Column order follows his table: points, price, ownership and minutes stay
+   pinned in all three views; the rest swap with the all / attack / defence
+   toggle. `src: 'pl'` columns come from the Premier League feed and are season
+   totals only, so they are dropped when a period or venue filter is active. */
 const COLS = [
-  { key: 'name', label: 'player', cls: 'p-cell', sortable: true, group: 'base' },
-  { key: 'c', label: 'price', sortable: true, group: 'base', fmt: 'price' },
-  { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'pts' },
-  { key: 'form', label: 'form', sortable: true, group: 'base', fmt: 'f1' },
-  { key: 'ppg', label: 'ppg', sortable: true, group: 'base', fmt: 'f1', hide: 'hide-sm' },
-  { key: 'matches', label: 'matches', sortable: true, group: 'base', fmt: 'n', hide: 'hide-sm' },
-  { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', hide: 'hide-sm' },
-  { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
-  { key: 'a', label: 'assists', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
+  { key: 'name', label: 'player', cls: 'p-cell', sortable: true, group: 'base', pin: true },
+  { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'pts', pin: true },
+  { key: 'c', label: 'price', sortable: true, group: 'base', fmt: 'price', pin: true },
+  { key: 'own', label: 'own', sortable: true, group: 'base', fmt: 'pct', pin: true, hide: 'hide-sm' },
+  { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', pin: true, hide: 'hide-sm' },
+  { key: 'photo', label: '', group: 'base', pin: true, photo: true },
+  { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
   { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f2' },
-  { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'xgi', label: 'xgi', sortable: true, group: 'att', fmt: 'f2' },
-  { key: 'th', label: 'threat', sortable: true, group: 'att', fmt: 'f0', hide: 'hide-sm' },
-  { key: 'cr', label: 'creativity', sortable: true, group: 'att', fmt: 'f0', hide: 'hide-sm' },
-  { key: 'inf', label: 'influence', sortable: true, group: 'att', fmt: 'f0', hide: 'hide-sm' },
-  { key: 'ict', label: 'ict', sortable: true, group: 'att', fmt: 'f1', hide: 'hide-sm' },
-  { key: 'bon', label: 'bonus', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
-  { key: 'bps', label: 'bps', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
-  { key: 'cs', label: 'cs', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
-  { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
-  { key: 'sv', label: 'saves', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
-  { key: 'yc', label: 'yellow', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
-  { key: 'rc', label: 'red', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
-  { key: 'own', label: 'own', sortable: true, group: 'base', fmt: 'pct', hide: 'hide-sm' },
-  { key: 'fdr', label: 'next5', sortable: true, group: 'base', hide: 'hide-sm' },
+  { key: 'shots', label: 'shots', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'shots_on_target', label: 'sot', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'chances_created', label: 'chances_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
+  { key: 'big_chances_created', label: 'big_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'big_chances_missed', label: 'big_missed', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'penalty_goals', label: 'pen_goals', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'dc', label: 'def_contrib', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'sv', label: 'saves', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'tackles', label: 'tackles', sortable: true, group: 'def', fmt: 'n', src: 'pl' },
+  { key: 'interceptions', label: 'interceptions', sortable: true, group: 'def', fmt: 'n', src: 'pl' },
+  { key: 'cs', label: 'cs', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n' },
 ];
 
-/* Which columns show depends on the all / attack / defence toggle, the same
-   way the original site grouped them. */
+/* Which columns show depends on the all / attack / defence toggle; the pinned
+   ones show in every view. */
 function visibleCols() {
   const side = S.filters.side;
-  return COLS.filter((c) => c.group === 'base' || side === 'all' || c.group === side);
+  const periodActive = S.filters.period !== 'all' || S.filters.venue !== 'all';
+  return COLS.filter((c) => {
+    if (c.pin) return true;
+    if (c.src === 'pl' && periodActive) return false;   // season totals only
+    return side === 'all' || c.group === side;
+  });
 }
 
+function plStat(p, key) {
+  const rec = S.plPlayers && p.code != null ? S.plPlayers[String(p.code)] : null;
+  return rec && rec[key] != null ? rec[key] : null;
+}
 
 function renderPlayerHead() {
   $('#phead').innerHTML = visibleCols().map((c) => {
     const active = S.sort.key === c.key;
-    return `<th class="${c.cls || ''} ${c.hide || ''} ${c.sortable ? 'sortable' : ''} ${active ? 'is-sorted' : ''}" data-sort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (S.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
+    return `<th class="${c.cls || ''} ${c.pin ? 'pinned' : ''} ${c.hide || ''} ${c.sortable ? 'sortable' : ''} ${active ? 'is-sorted' : ''}" data-sort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (S.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
   }).join('');
 }
 
@@ -617,19 +643,22 @@ function renderPlayerTable() {
       : '';
     const cells = cols.map((c) => {
       if (c.key === 'name') {
-        return `<td class="p-cell">
+        return `<td class="p-cell pinned">
         <span class="p-name">${esc(p.n)}</span>
-        <span class="p-sub"><span class="pos pos-${p.p}">${POS_SHORT[p.p] || ''}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
+        <span class="p-sub"><span class="pos pos-${p.p}">${esc(posLabel(p.p))}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
         ${dots}
       </td>`;
       }
-      if (c.key === 'fdr') return `<td class="num hide-sm"><span class="fdr">${chips}</span></td>`;
-      if (c.key === 'c') return `<td class="num">${fmtPrice(p.c)}</td>`;
-      if (c.key === 'form' && st) return `<td class="num dim">${fmt1(st.ppg)}</td>`;
-      if (c.key === 'own') return `<td class="num dim hide-sm">${fmt1(p.own)}%</td>`;
-      const raw = st && st[c.key] != null ? st[c.key] : p[c.key];
-      const cls = `num${c.key === 'pts' ? '' : ' dim'}${c.hide ? ' ' + c.hide : ''}`;
-      const body = c.fmt === 'f1' || c.fmt === 'f2' ? fmtCell(c.fmt, raw) : fmtCell(c.fmt, raw);
+      const pinCls = c.pin ? ' pinned' : '';
+      if (c.photo) return `<td class="p-photo"><img src="${PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></td>`;
+      const hideCls = c.hide ? ' ' + c.hide : '';
+      if (c.key === 'c') return `<td class="num${pinCls}${hideCls}">${fmtPrice(p.c)}</td>`;
+      if (c.key === 'own') return `<td class="num dim${pinCls}${hideCls}">${fmt1(p.own)}%</td>`;
+      let raw;
+      if (c.src === 'pl') raw = plStat(p, c.key);
+      else raw = st && st[c.key] != null ? st[c.key] : p[c.key];
+      const body = fmtCell(c.fmt, raw);
+      const cls = `num${c.key === 'pts' ? '' : ' dim'}${pinCls}${c.hide ? ' ' + c.hide : ''}`;
       return `<td class="${cls}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
     }).join('');
     return `<tr data-id="${p.id}">${cells}</tr>`;
