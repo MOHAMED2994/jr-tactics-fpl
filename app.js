@@ -62,6 +62,7 @@ const I18N = {
     gw_fixtures: 'مواجهات الجولة',
     per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
     count_results: '{n} نتيجة', refresh_now: 'تحديث الآن',
+    all_positions: 'كل المراكز',
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
@@ -139,6 +140,7 @@ const I18N = {
     gw_fixtures: 'Gameweek fixtures',
     per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
     count_results: '{n} results', refresh_now: 'Refresh now',
+    all_positions: 'All positions',
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
@@ -961,14 +963,13 @@ function bindUI() {
   $$('[data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
   // filters
-  const seg = $('#pos-seg');
-  const positions = [['all', 'all'], ['1', 'gk'], ['2', 'def'], ['3', 'mid'], ['4', 'fwd']];
-  seg.innerHTML = positions.map(([v, k]) => `<button type="button" data-pos="${v}" class="${v === 'all' ? 'is-active' : ''}">${esc(t(k))}</button>`).join('');
-  $$('button', seg).forEach((b) => b.addEventListener('click', () => {
-    S.filters.pos = b.dataset.pos;
-    $$('button', seg).forEach((x) => x.classList.toggle('is-active', x === b));
-    renderPlayerTable();
-  }));
+  const posSel = $('#pos-filter');
+  if (posSel) {
+    const positions = [['all', t('all_positions')], ['1', t('gk')], ['2', t('def')], ['3', t('mid')], ['4', t('fwd')]];
+    posSel.innerHTML = positions.map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
+    posSel.value = S.filters.pos;
+    posSel.addEventListener('change', (e) => { S.filters.pos = e.target.value; renderPlayerTable(); });
+  }
 
   let debounce;
   $('#search').addEventListener('input', (e) => {
