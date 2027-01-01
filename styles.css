@@ -530,10 +530,10 @@ td.p-cell{text-align:start;min-width:172px;padding-inline-start:14px}
 body.sheet-open{overflow:hidden}
 
 /* strength columns: his colour scale, strong to weak */
-.st-badge{display:inline-block;min-width:38px;padding:3px 8px;border-radius:9px;font-weight:800;font-variant-numeric:tabular-nums}
-.st-hi .st-badge{background:#0f6b5c;color:#eafff9}
-.st-mid .st-badge{background:#0e7490;color:#e6fbff}
-.st-lo .st-badge{background:#12121c;color:#f4f4ff}
-[data-theme="dark"] .st-hi .st-badge{background:#16a085;color:#04120f}
-[data-theme="dark"] .st-mid .st-badge{background:#22a7c4;color:#04141a}
-[data-theme="dark"] .st-lo .st-badge{background:#2a2a3d;color:#f4f4ff}
+.st{font-weight:800;font-variant-numeric:tabular-nums}
+.st-hi{color:#2fd18a}
+.st-mid{color:#22c3e6}
+.st-lo{color:#12121c}
+[data-theme="dark"] .st-hi{color:#4ee3a2}
+[data-theme="dark"] .st-mid{color:#4fd7f2}
+[data-theme="dark"] .st-lo{color:#e9e9f5}
