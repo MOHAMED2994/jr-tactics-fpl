@@ -61,6 +61,7 @@ const I18N = {
     match_title: 'تحليل المباراة', back: 'رجوع',
     gw_fixtures: 'مواجهات الجولة',
     per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
+    count_results: '{n} نتيجة', refresh_now: 'تحديث الآن',
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
@@ -137,6 +138,7 @@ const I18N = {
     match_title: 'Match analysis', back: 'Back',
     gw_fixtures: 'Gameweek fixtures',
     per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
+    count_results: '{n} results', refresh_now: 'Refresh now',
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
@@ -426,6 +428,29 @@ function statOf(p) {
 }
 
 function initPeriodControls() {
+  const season = $('#season-filter');
+  if (season) {
+    const label = (S.meta && S.meta.season) || '2026/27';
+    season.innerHTML = `<option value="current">${esc(label)}</option>`;
+  }
+  const refresh = $('#refresh-btn');
+  if (refresh) refresh.addEventListener('click', async () => {
+    refresh.disabled = true;
+    try {
+      const bust = '?v=' + Date.now();
+      const [meta, players, teams, fixtures] = await Promise.all([
+        getJSON('data/meta.json' + bust), getJSON('data/players.json' + bust),
+        getJSON('data/teams.json' + bust), getJSON('data/fixtures.json' + bust),
+      ]);
+      S.meta = meta; S.players = players; S.teams = teams; S.fixtures = fixtures;
+      S.teamMap = {}; teams.forEach((tm) => (S.teamMap[tm.id] = tm));
+      S.byId = {}; players.forEach((p) => (S.byId[p.id] = p));
+      S.byTeam = buildTeamFixtures(fixtures);
+      renderStats(); renderPlayerTable(); renderClubs(); renderUpdated(); startDeadline();
+    } catch (e) { console.warn('refresh failed', e); }
+    refresh.disabled = false;
+  });
+
   const sel = $('#period-filter');
   if (!sel || !S.history) return;
   const max = S.history.maxGw || 0;
@@ -477,8 +502,8 @@ const COLS = [
   { key: 'ppg', label: 'ppg', sortable: true, group: 'base', fmt: 'f1', hide: 'hide-sm' },
   { key: 'matches', label: 'matches', sortable: true, group: 'base', fmt: 'n', hide: 'hide-sm' },
   { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', hide: 'hide-sm' },
-  { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
-  { key: 'a', label: 'assists', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
+  { key: 'a', label: 'assists', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
   { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'xgi', label: 'xgi', sortable: true, group: 'att', fmt: 'f2' },
@@ -609,7 +634,7 @@ function renderPlayerTable() {
   });
   $('#pbody').innerHTML = rows.join('');
   const count = $('#player-count');
-  if (count) count.textContent = t('count', { n: fmtN(S.view.length) });
+  if (count) count.textContent = t('count_results', { n: fmtN(S.view.length) });
   const state = $('#players-state');
   if (state) {
     const empty = S.view.length === 0;

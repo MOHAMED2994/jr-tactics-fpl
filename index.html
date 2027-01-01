@@ -58,6 +58,7 @@
 
     <div class="panel">
       <div class="filters filters-2">
+        <select id="season-filter" class="select" aria-label="season"></select>
         <select id="period-filter" class="select" aria-label="period"></select>
         <div class="seg" id="venue-seg" role="group" aria-label="venue"></div>
         <button class="toggle-btn" id="per90-btn" type="button" aria-pressed="false" data-i18n="per90">لكل 90</button>
@@ -76,7 +77,10 @@
 
       <div class="list-meta">
         <span id="player-count" class="muted"></span>
-        <button class="link" id="reset-filters" type="button" data-i18n="clear">مسح الفلاتر</button>
+        <span class="list-actions">
+          <button class="link" id="refresh-btn" type="button" data-i18n="refresh_now">تحديث الآن</button>
+          <button class="link" id="reset-filters" type="button" data-i18n="clear">مسح الفلاتر</button>
+        </span>
       </div>
 
       <div class="table-wrap">

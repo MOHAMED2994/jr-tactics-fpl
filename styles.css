@@ -470,3 +470,11 @@ td.p-cell{text-align:start;min-width:172px;padding-inline-start:14px}
 .stale-banner.is-bad{background:rgba(255,92,122,.14);border-color:rgba(255,92,122,.45);color:#a1122c}
 [data-theme="dark"] .stale-banner{color:#f5c14a}
 [data-theme="dark"] .stale-banner.is-bad{color:#ff8fa2}
+.list-actions{display:flex;gap:14px;align-items:center}
+
+/* Keep the player column readable while the extra stat columns scroll sideways. */
+.ptable th:first-child,
+.ptable td:first-child{
+  position:sticky; inset-inline-start:0; background:var(--bg-elevated); z-index:2;
+}
+.ptable thead th:first-child{z-index:3}
