@@ -68,6 +68,7 @@ const I18N = {
     match_title: 'تحليل المباراة', back: 'رجوع',
     gw_fixtures: 'مواجهات الجولة',
     fx_ft: 'نهاية',
+    fx_ht: 'بين الشوطين',
     per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
     count_results: '{n} نتيجة', refresh_now: 'تحديث الآن',
     all_positions: 'كل المراكز',
@@ -160,6 +161,7 @@ const I18N = {
     match_title: 'Match analysis', back: 'Back',
     gw_fixtures: 'Gameweek fixtures',
     fx_ft: 'FT',
+    fx_ht: 'HT',
     per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
     count_results: '{n} results', refresh_now: 'Refresh now',
     all_positions: 'All positions',
@@ -319,6 +321,7 @@ async function boot() {
     startDeadline();
     bindMatchUI();
     renderMatchStrip();
+    ensureLivePoller();
     if (S.tab === 'team') ensureTeam();
   } catch (err) {
     console.error(err);
@@ -1397,28 +1400,109 @@ function nextEventFixtures() {
   return S.fixtures.filter((f) => f.e === ev);
 }
 
+// --- live scores -----------------------------------------------------------
+// The published JSON is only as fresh as the last scheduled refresh, so while a
+// match is on the page also reads the ESPN Premier League scoreboard directly
+// from the browser. It is the one public feed found that answers with
+// Access-Control-Allow-Origin, so a static page can read it with no proxy.
+// The published data stays the source for everything else, and stays visible if
+// this feed is unreachable.
+const ESPN_SCOREBOARD = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard';
+const ESPN_CODE = { MAN: 'MUN', MNC: 'MCI' }; // ESPN abbreviations that differ from the FPL codes
+const LIVE_POLL_MS = 30000;
+
+function espnDay(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+function liveWindow(list) {
+  const now = Date.now();
+  return list.some((f) => {
+    if (f.st && !f.fi) return true;
+    const ko = Date.parse(f.ko);
+    return !Number.isNaN(ko) && now > ko - 10 * 60000 && now < ko + 210 * 60000;
+  });
+}
+
+async function pollLiveScores() {
+  const list = nextEventFixtures();
+  if (!list.length) return;
+  // teams.json carries the FPL id in code and the three-letter mark in short
+  const codeToId = {};
+  (S.teams || []).forEach((tm) => { if (tm && tm.short) codeToId[String(tm.short).toUpperCase()] = tm.id; });
+  const days = [...new Set(list.map((f) => espnDay(f.ko)).filter(Boolean))];
+  const out = {};
+  for (const day of days) {
+    let data;
+    try {
+      const res = await fetch(`${ESPN_SCOREBOARD}?dates=${day}`, { cache: 'no-store' });
+      if (!res.ok) continue;
+      data = await res.json();
+    } catch (err) { continue; }
+    ((data && data.events) || []).forEach((ev) => {
+      const c = ev.competitions && ev.competitions[0];
+      if (!c) return;
+      const comps = c.competitors || [];
+      const hm = comps.find((x) => x.homeAway === 'home');
+      const aw = comps.find((x) => x.homeAway === 'away');
+      if (!hm || !aw) return;
+      const idOf = (ab) => codeToId[ESPN_CODE[ab] || ab];
+      const hid = idOf(hm.team && hm.team.abbreviation);
+      const aid = idOf(aw.team && aw.team.abbreviation);
+      if (hid == null || aid == null) return;
+      const stt = (ev.status && ev.status.type) || {};
+      out[`${hid}-${aid}`] = {
+        hs: Number(hm.score) || 0,
+        as: Number(aw.score) || 0,
+        state: stt.state || 'pre',
+        clock: (ev.status && ev.status.displayClock) || '',
+        detail: stt.shortDetail || stt.detail || '',
+      };
+    });
+  }
+  S.live = out;
+  renderMatchStrip();
+}
+
+function ensureLivePoller() {
+  if (!liveWindow(nextEventFixtures())) return;
+  if (S.liveTimer) return;
+  S.liveTimer = setInterval(() => { if (liveWindow(nextEventFixtures())) pollLiveScores(); }, LIVE_POLL_MS);
+  pollLiveScores();
+}
+
 function renderMatchStrip() {
   const strips = [$('#fx-strip'), $('#fx-strip-home'), $('#fx-strip-clubs')].filter(Boolean);
   const list = nextEventFixtures();
   if (!list.length) { strips.forEach((el) => (el.innerHTML = '')); return; }
   const { h, a } = S.match;
+  const liveMap = S.live || {};
   const html = list.map((f) => {
     const ht = teamOf(f.h); const at = teamOf(f.a);
     const on = h === f.h && a === f.a;
-    const live = f.st && !f.fi;
+    const lv = liveMap[`${f.h}-${f.a}`];
+    const started = lv ? lv.state !== 'pre' : !!f.st;
+    const finished = lv ? lv.state === 'post' : !!f.fi;
+    const isLive = started && !finished;
+    const hs = started ? (lv ? lv.hs : (f.hs == null ? 0 : f.hs)) : 0;
+    const as = started ? (lv ? lv.as : (f.as == null ? 0 : f.as)) : 0;
     // The card runs home (right) then away (left), so the home score sits on
     // the right of the middle span: dir=ltr prints "away - home".
-    const hs = f.hs == null ? 0 : f.hs;
-    const as = f.as == null ? 0 : f.as;
-    const mid = f.st
+    const mid = started
       ? `<span class="fx-mid" dir="ltr">${esc(String(as))} - ${esc(String(hs))}</span>`
       : `<span class="fx-vs">vs</span>`;
-    const status = live
-      ? `<span class="fx-ko"><span class="fx-live"><i></i>${esc(String(f.m))}'</span></span>`
-      : f.fi && f.st
-        ? `<span class="fx-ko"><span class="fx-ft">${esc(t('fx_ft'))}</span></span>`
-        : `<span class="fx-ko">${esc(fmtDate(f.ko, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</span>`;
-    return `<button class="fx-card${on ? ' is-on' : ''}${live ? ' is-live' : ''}" type="button" data-h="${f.h}" data-a="${f.a}">
+    let status;
+    if (isLive) {
+      const minute = (lv && lv.detail === 'HT') ? t('fx_ht') : ((lv && lv.clock) || `${f.m}'`);
+      status = `<span class="fx-ko"><span class="fx-live"><i></i>${esc(minute)}</span></span>`;
+    } else if (finished && started) {
+      status = `<span class="fx-ko"><span class="fx-ft">${esc(t('fx_ft'))}</span></span>`;
+    } else {
+      status = `<span class="fx-ko">${esc(fmtDate(f.ko, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</span>`;
+    }
+    return `<button class="fx-card${on ? ' is-on' : ''}${isLive ? ' is-live' : ''}" type="button" data-h="${f.h}" data-a="${f.a}">
       <span class="fx-team"><img src="${BADGE(ht.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>${esc(ht.short || ht.name)}</b></span>
       ${mid}
       <span class="fx-team"><img src="${BADGE(at.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>${esc(at.short || at.name)}</b></span>
@@ -1439,6 +1523,7 @@ function renderMatch() {
     S.match.h = strip[0].h; S.match.a = strip[0].a;
   }
   renderMatchStrip();
+  ensureLivePoller();
 
   const row = $('#period-row');
   row.innerHTML = MATCH_PERIODS.map((n) => `<button class="chip${S.match.period === n ? ' is-on' : ''}" type="button" data-period="${n}">${esc(n ? t('p_' + n) : t('p_all'))}</button>`).join('');
