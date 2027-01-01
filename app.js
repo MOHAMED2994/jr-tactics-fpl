@@ -524,12 +524,12 @@ function initPeriodControls() {
    toggle. `src: 'pl'` columns come from the Premier League feed and are season
    totals only, so they are dropped when a period or venue filter is active. */
 const COLS = [
+  { key: 'photo', label: '', group: 'base', pin: true, photo: true },
   { key: 'name', label: 'player', cls: 'p-cell', sortable: true, group: 'base', pin: true },
   { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'pts', pin: true },
   { key: 'c', label: 'price', sortable: true, group: 'base', fmt: 'price', pin: true },
   { key: 'own', label: 'own', sortable: true, group: 'base', fmt: 'pct', pin: true, hide: 'hide-sm' },
   { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', pin: true, hide: 'hide-sm' },
-  { key: 'photo', label: '', group: 'base', pin: true, photo: true },
   { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
   { key: 'sp_goals', label: 'sp_goals', sortable: true, group: 'att', fmt: 'n', src: 'sm' },
   { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f2' },
