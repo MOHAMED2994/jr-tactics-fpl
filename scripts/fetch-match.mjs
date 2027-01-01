@@ -9,8 +9,10 @@
 //     left / centre / right, plus attempts from outside the box
 //   * per-player xG per match comes from FPL, which attributes each row to a
 //     fixture id
-//   * per-player shot counts per match are NOT published by either feed, so the
-//     page never shows them
+//   * per-player shot counts per match come from FotMob shot maps, joined to
+//     this fixture and to the FPL element by scripts/build-match-shots.mjs; the
+//     page shows them per position and they are absent for any match the join
+//     could not cover
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
@@ -165,6 +167,9 @@ function played(fplFixture, el) {
 }
 
 async function main() {
+  let matchShots = {};
+  try { matchShots = JSON.parse(await readFile('data/match-shots.json', 'utf8')).matches || {}; } catch { matchShots = {}; }
+
   console.log('fetching Premier League fixtures…');
   const plfx = await plFixtures();
   const finished = plfx.filter((f) => f.status === 'C');
@@ -268,24 +273,28 @@ async function main() {
           xg = hist[fplFixture.id] || 0;
         }
         if (played(fplFixture, el)) { stats_players += 1; if (el) stats_matched += 1; }
-        players[side].push({ name: display, bucket, xg: Math.round(xg * 100) / 100, minutes });
+        const shotsFor = el && matchShots[f.id] ? (matchShots[f.id][el.id] || 0) : null;
+        players[side].push({ name: display, bucket, xg: Math.round(xg * 100) / 100, minutes, shots: shotsFor });
       }
     }
 
     const conceded = (side) => {
       const other = side === 'home' ? 'away' : 'home';
       const byPos = {};
-      for (const b of BUCKETS) byPos[b] = { xg: 0, players: 0 };
+      for (const b of BUCKETS) byPos[b] = { xg: 0, players: 0, shots: 0 };
       for (const p of players[other]) {
         byPos[p.bucket].xg += p.xg;
         byPos[p.bucket].players += 1;
+        byPos[p.bucket].shots += p.shots || 0;
       }
       const total = BUCKETS.reduce((sum, b) => sum + byPos[b].xg, 0);
+      const totalShots = BUCKETS.reduce((sum, b) => sum + byPos[b].shots, 0);
       for (const b of BUCKETS) {
         byPos[b].share = total > 0 ? Math.round((byPos[b].xg / total) * 1000) / 10 : 0;
         byPos[b].xg = Math.round(byPos[b].xg * 100) / 100;
       }
       byPos.total_xg = Math.round(total * 100) / 100;
+      byPos.total_shots = totalShots;
       return byPos;
     };
 

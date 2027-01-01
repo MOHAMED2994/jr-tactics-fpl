@@ -93,6 +93,7 @@ const I18N = {
     xg_per_match: 'xG/مباراة', xg_total: 'إجمالي {v} ({n} مباريات)',
     match_source: 'الفرص والمناطق: إحصائيات البريميرليج الرسمية (Opta). xG لكل لاعب: فانتازي البريميرليج. الفترة: {p}.',
     conceded_note: 'نسبة كل مركز من إجمالي xG المستقبل',
+    shots_word: 'تسديدة',
     played: 'لعب', won: 'ف', drawn: 'ت', lost: 'خ', points: 'نقاط',
     team_ph: 'رقم الفريق (FPL ID)', show: 'عرض',
     entry_hint: 'رقم فريقك موجود في رابط صفحتك على موقع فانتازي.',
@@ -182,6 +183,7 @@ const I18N = {
     xg_per_match: 'xG per match', xg_total: 'total {v} ({n} matches)',
     match_source: 'Chances and zones: Premier League official stats (Opta). Per-player xG: Fantasy Premier League. Period: {p}.',
     conceded_note: "Each position's share of the xG conceded",
+    shots_word: 'shots',
     load: 'Load', error_retry: 'Retry',
   },
 };
@@ -1285,14 +1287,18 @@ function aggConcededLoc(fplId, n, beforeIso) {
 }
 
 function aggConcededPos(fplId, n, beforeIso) {
-  const out = { total: 0, chances: 0, matches: 0, buckets: {} };
-  BUCKETS.forEach((b) => (out.buckets[b] = 0));
+  const out = { total: 0, chances: 0, matches: 0, buckets: {}, shots: {}, shots_total: 0 };
+  BUCKETS.forEach((b) => { out.buckets[b] = 0; out.shots[b] = 0; });
   windowOf(fplId, n, beforeIso).forEach(({ f, side }) => {
     const c = f.conceded && f.conceded[side];
     const z = f.zones && f.zones[side === 'home' ? 'away' : 'home'];
     if (!c) return;
-    BUCKETS.forEach((b) => (out.buckets[b] += (c[b] && c[b].xg) || 0));
+    BUCKETS.forEach((b) => {
+      out.buckets[b] += (c[b] && c[b].xg) || 0;
+      out.shots[b] += (c[b] && c[b].shots) || 0;
+    });
     out.total += c.total_xg || 0;
+    out.shots_total += c.total_shots || 0;
     out.chances += z ? z.chances : 0;
     out.matches += 1;
   });
@@ -1332,8 +1338,9 @@ function posGrid(fplId, agg, max) {
   const share = (b) => (agg.total > 0 ? (agg.buckets[b] / agg.total) * 100 : 0);
   const cell = (b) => {
     const xg = agg.buckets[b];
+    const shots = (agg.shots && agg.shots[b]) || 0;
     const sh = share(b);
-    if (!(xg > 0)) {
+    if (!(xg > 0) && !shots) {
       return `<div class="pc pc-empty"><span class="pc-b">${b}</span><span class="pc-xg">—</span><span class="pc-sh"></span></div>`;
     }
     const ratio = max > 0 ? Math.min(1, xg / max) : 0;
@@ -1343,7 +1350,7 @@ function posGrid(fplId, agg, max) {
     return `<div class="pc" style="background:hsl(${hue.toFixed(0)},58%,${light.toFixed(0)}%);color:${ink}">
       <span class="pc-b">${b}</span>
       <span class="pc-xg">${fmt2(xg)}</span>
-      <span class="pc-sh">${Math.round(sh)}%</span>
+      <span class="pc-sh">${fmtN(shots)} ${esc(t('shots_word'))} · ${Math.round(sh)}%</span>
     </div>`;
   };
   const perMatch = agg.matches ? agg.total / agg.matches : 0;
