@@ -71,6 +71,11 @@ const I18N = {
     gw_fixtures: 'مواجهات الجولة',
     candidates: 'مرشحون للتألق',
     cand_all: 'الكل',
+    refreshed_ago: 'تم التحديث منذ {t}',
+    sec_short: 'ثانية',
+    secs_short: 'ثواني',
+    min_short: 'دقيقة',
+    mins_short: 'دقائق',
     sec_target: 'استهدف هجومها',
     sec_target_sub: 'أضعف دفاع في الجولة الجاية',
     sec_avoid: 'ابتعد عن هجومها',
@@ -184,6 +189,11 @@ const I18N = {
     gw_fixtures: 'Gameweek fixtures',
     candidates: 'Players to watch',
     cand_all: 'All',
+    refreshed_ago: 'Updated {t} ago',
+    sec_short: 'sec',
+    secs_short: 'secs',
+    min_short: 'min',
+    mins_short: 'mins',
     sec_target: 'Target their defence',
     sec_target_sub: 'weakest defences next',
     sec_avoid: 'Stay away',
@@ -445,6 +455,48 @@ function startDeadline() {
   S.deadlineTimer = setInterval(paint, 30000);
 }
 
+/* Pull the published data again and repaint. Nothing is cleared first: the old
+   numbers stay on screen until the new ones are ready, so a refresh can never
+   leave an empty table, and a failed pull leaves the page exactly as it was. */
+async function refreshData(button, showSpinner) {
+  if (S.refreshing) return;
+  S.refreshing = true;
+  if (button && showSpinner) button.classList.add('is-busy');
+  try {
+    const bust = '?v=' + Date.now();
+    const [meta, players, teams, fixtures] = await Promise.all([
+      getJSON('data/meta.json' + bust), getJSON('data/players.json' + bust),
+      getJSON('data/teams.json' + bust), getJSON('data/fixtures.json' + bust),
+    ]);
+    S.meta = meta; S.players = players; S.teams = teams; S.fixtures = fixtures;
+    S.teamMap = {}; teams.forEach((tm) => (S.teamMap[tm.id] = tm));
+    S.byId = {}; players.forEach((p) => (S.byId[p.id] = p));
+    S.byTeam = buildTeamFixtures(fixtures);
+    S.lastFetch = Date.now();
+    renderStats(); renderPlayerTable(); renderClubs(); renderUpdated(); startDeadline();
+    updateStamp();
+  } catch (e) {
+    console.warn('refresh failed', e);
+  }
+  if (button && showSpinner) button.classList.remove('is-busy');
+  S.refreshing = false;
+}
+
+function updateStamp() {
+  const el = $('#refresh-stamp');
+  if (!el) return;
+  const at = S.lastFetch || (S.meta && S.meta.generated_at ? new Date(S.meta.generated_at).getTime() : null);
+  if (!at) { el.textContent = ''; return; }
+  const secs = Math.max(0, Math.round((Date.now() - at) / 1000));
+  let text;
+  if (secs < 60) text = `${secs} ${secs === 1 ? t('sec_short') : t('secs_short')}`;
+  else {
+    const mins = Math.round(secs / 60);
+    text = `${mins} ${mins === 1 ? t('min_short') : t('mins_short')}`;
+  }
+  el.textContent = t('refreshed_ago', { t: text });
+}
+
 function renderUpdated() {
   const el = $('#updated');
   const at = S.meta && S.meta.generated_at;
@@ -569,22 +621,12 @@ function initPeriodControls() {
     season.innerHTML = `<option value="current">${esc(label)}</option>`;
   }
   const refresh = $('#refresh-btn');
-  if (refresh) refresh.addEventListener('click', async () => {
-    refresh.disabled = true;
-    try {
-      const bust = '?v=' + Date.now();
-      const [meta, players, teams, fixtures] = await Promise.all([
-        getJSON('data/meta.json' + bust), getJSON('data/players.json' + bust),
-        getJSON('data/teams.json' + bust), getJSON('data/fixtures.json' + bust),
-      ]);
-      S.meta = meta; S.players = players; S.teams = teams; S.fixtures = fixtures;
-      S.teamMap = {}; teams.forEach((tm) => (S.teamMap[tm.id] = tm));
-      S.byId = {}; players.forEach((p) => (S.byId[p.id] = p));
-      S.byTeam = buildTeamFixtures(fixtures);
-      renderStats(); renderPlayerTable(); renderClubs(); renderUpdated(); startDeadline();
-    } catch (e) { console.warn('refresh failed', e); }
-    refresh.disabled = false;
-  });
+  if (refresh) refresh.addEventListener('click', () => refreshData(refresh, true));
+
+  // the page keeps itself current without anyone pressing anything
+  if (!S.autoTimer) S.autoTimer = setInterval(() => refreshData(refresh, false), 5 * 60 * 1000);
+  updateStamp();
+  if (!S.stampTimer) S.stampTimer = setInterval(updateStamp, 5000);
 
   const sel = $('#period-filter');
   if (!sel || !S.history) return;
