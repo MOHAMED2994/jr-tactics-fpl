@@ -67,6 +67,7 @@ const I18N = {
     fixtures_title: 'مباريات الأندية القادمة', fixtures_sub: 'سهولة المباراة: 1 أسهل — 5 أصعب',
     match_title: 'تحليل المباراة', back: 'رجوع',
     gw_fixtures: 'مواجهات الجولة',
+    fx_ft: 'نهاية',
     per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
     count_results: '{n} نتيجة', refresh_now: 'تحديث الآن',
     all_positions: 'كل المراكز',
@@ -158,6 +159,7 @@ const I18N = {
     no_data: 'Data is still being generated. Try again in a moment.',
     match_title: 'Match analysis', back: 'Back',
     gw_fixtures: 'Gameweek fixtures',
+    fx_ft: 'FT',
     per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
     count_results: '{n} results', refresh_now: 'Refresh now',
     all_positions: 'All positions',
@@ -1403,11 +1405,24 @@ function renderMatchStrip() {
   const html = list.map((f) => {
     const ht = teamOf(f.h); const at = teamOf(f.a);
     const on = h === f.h && a === f.a;
-    return `<button class="fx-card${on ? ' is-on' : ''}" type="button" data-h="${f.h}" data-a="${f.a}">
+    const live = f.st && !f.fi;
+    // The card runs home (right) then away (left), so the home score sits on
+    // the right of the middle span: dir=ltr prints "away - home".
+    const hs = f.hs == null ? 0 : f.hs;
+    const as = f.as == null ? 0 : f.as;
+    const mid = f.st
+      ? `<span class="fx-mid" dir="ltr">${esc(String(as))} - ${esc(String(hs))}</span>`
+      : `<span class="fx-vs">vs</span>`;
+    const status = live
+      ? `<span class="fx-ko"><span class="fx-live"><i></i>${esc(String(f.m))}'</span></span>`
+      : f.fi && f.st
+        ? `<span class="fx-ko"><span class="fx-ft">${esc(t('fx_ft'))}</span></span>`
+        : `<span class="fx-ko">${esc(fmtDate(f.ko, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</span>`;
+    return `<button class="fx-card${on ? ' is-on' : ''}${live ? ' is-live' : ''}" type="button" data-h="${f.h}" data-a="${f.a}">
       <span class="fx-team"><img src="${BADGE(ht.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>${esc(ht.short || ht.name)}</b></span>
-      <span class="fx-vs">vs</span>
+      ${mid}
       <span class="fx-team"><img src="${BADGE(at.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>${esc(at.short || at.name)}</b></span>
-      <span class="fx-ko">${esc(fmtDate(f.ko, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</span>
+      ${status}
     </button>`;
   }).join('');
   strips.forEach((el) => (el.innerHTML = html));

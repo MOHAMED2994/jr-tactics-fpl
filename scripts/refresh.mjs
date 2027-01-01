@@ -33,6 +33,10 @@ function fingerprint(bs, fixtures) {
     sum(bs.elements, 'goals_scored'),
     bs.events.filter((e) => e.finished).length,
     fixtures.filter((f) => f.finished_provisional || f.finished).length,
+    // live clock: a running match changes minute by minute even when nothing
+    // else moves, and the fixtures strip shows that minute
+    fixtures.filter((f) => f.started && !f.finished && !f.finished_provisional).length,
+    fixtures.reduce((a, f) => a + (f.started && !f.finished ? (f.minutes || 0) : 0), 0),
   ].join(':');
 }
 

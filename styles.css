@@ -387,6 +387,12 @@ td.p-cell{text-align:start;min-width:172px;padding-inline-start:14px}
 .fx-team img{width:26px;height:26px;object-fit:contain}
 .fx-team b{font-size:12px;font-weight:800;letter-spacing:.01em}
 .fx-vs{font-size:10px;color:var(--fg-subtle);font-weight:700}
+.fx-mid{font-size:14px;font-weight:800;color:var(--fg);letter-spacing:.03em;font-variant-numeric:tabular-nums}
+.fx-live{display:inline-flex;align-items:center;gap:5px;color:var(--magenta);font-weight:800;font-variant-numeric:tabular-nums}
+.fx-live i{width:6px;height:6px;border-radius:50%;background:var(--magenta);animation:fxpulse 1.4s ease-in-out infinite}
+@keyframes fxpulse{0%,100%{opacity:1}50%{opacity:.25}}
+.fx-ft{font-weight:800;color:var(--fg-muted);letter-spacing:.04em}
+.fx-card.is-live{box-shadow:0 0 0 1.5px var(--magenta-dim), var(--shadow-border)}
 .fx-ko{grid-column:1 / -1;text-align:center;font-size:11px;color:var(--fg-muted);margin-top:2px}
 
 .period-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;-webkit-overflow-scrolling:touch}

@@ -209,7 +209,17 @@ async function main() {
   const current = bs.events.find((e) => e.is_current) || [...bs.events].reverse().find((e) => e.finished);
   const next = bs.events.find((e) => e.is_next);
   const gw = current ? current.id : next ? next.id - 1 : 1;
-  const fromEvent = next ? next.id : current ? current.id : 1;
+  // Keep the gameweek that is being played in the published set until the
+  // gameweek ends, so the fixtures strip stays on it through the whole gameweek
+  // instead of jumping to the next one at the first kickoff. "Ends" = its last
+  // match finished and eight hours have passed since that kickoff; after that
+  // the strip moves on to the next gameweek.
+  const curId = current && !current.finished ? current.id : null;
+  const curFx = curId ? fixtures.filter((f) => f.event === curId) : [];
+  const curLive = curFx.some((f) => !(f.finished || f.finished_provisional));
+  const lastKo = curFx.reduce((m, f) => Math.max(m, Date.parse(f.kickoff_time) || 0), 0);
+  const keepCurrent = curId && (curLive || (lastKo && Date.now() - lastKo < 8 * 3600 * 1000));
+  const fromEvent = keepCurrent ? curId : next ? next.id : current ? current.id : 1;
   const seasonStart = new Date(bs.events[0].deadline_time).getUTCFullYear();
 
   const meta = {
@@ -239,7 +249,16 @@ async function main() {
   const maxEvent = fromEvent + NEXT_FIXTURE_GWS - 1;
   const fx = fixtures
     .filter((f) => f.event && f.event >= fromEvent && f.event <= maxEvent)
-    .map((f) => ({ e: f.event, h: f.team_h, a: f.team_a, hd: f.team_h_difficulty, ad: f.team_a_difficulty, ko: f.kickoff_time }))
+    .map((f) => ({
+      e: f.event, h: f.team_h, a: f.team_a,
+      hd: f.team_h_difficulty, ad: f.team_a_difficulty, ko: f.kickoff_time,
+      i: f.id,
+      st: f.started ? 1 : 0,
+      fi: f.finished || f.finished_provisional ? 1 : 0,
+      m: f.minutes || 0,
+      hs: f.team_h_score == null ? null : f.team_h_score,
+      as: f.team_a_score == null ? null : f.team_a_score,
+    }))
     .sort((a, b) => a.e - b.e || (a.ko || '').localeCompare(b.ko || ''));
 
   await writeJson('meta.json', meta, true);
