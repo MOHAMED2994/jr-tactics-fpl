@@ -46,13 +46,22 @@ async function main() {
   const started = Date.now();
   const bootstrap = await getJSON(`${FPL}/bootstrap-static/`);
   const elements = bootstrap.elements.map((e) => e.id);
+  const finishedGw = (bootstrap.events || []).filter((e) => e.finished).reduce((m, e) => Math.max(m, e.id), 0);
 
   let data = await load();
+  // Only rebuild when a gameweek has finished since the last build, so a
+  // ten-minute schedule does not re-fetch 695 players every cycle.
+  if (data && data.maxGw >= finishedGw && Object.keys(data.players || {}).length >= elements.length * 0.95) {
+    console.log(`history is current through GW ${data.maxGw} — nothing to fetch`);
+    return;
+  }
+  if (data) data.players = {};   // a new gameweek finished: rebuild every player
   if (!data) {
     data = {
       generated_at: new Date().toISOString(),
       source: 'Fantasy Premier League API — element-summary history',
       fields: FIELDS,
+      maxGw: 0,
       players: {},
     };
   }
@@ -78,6 +87,7 @@ async function main() {
   }
 
   data.generated_at = new Date().toISOString();
+  data.maxGw = finishedGw;
   await mkdir('data', { recursive: true });
   await writeFile(OUT, JSON.stringify(data));
   const have = Object.keys(data.players).length;

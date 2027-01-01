@@ -25,7 +25,8 @@ const S = {
   fixtures: [],
   byTeam: {},
   sort: { key: 'pts', dir: -1 },
-  filters: { q: '', pos: 'all', team: 'all', band: 'all' },
+  filters: { q: '', pos: 'all', team: 'all', band: 'all', period: 'all', venue: 'all', per90: false, playedOnly: false, side: 'all' },
+  history: null,
   view: [],
   ready: false,
   entryLoaded: false,
@@ -59,6 +60,12 @@ const I18N = {
     fixtures_title: 'مباريات الأندية القادمة', fixtures_sub: 'سهولة المباراة: 1 أسهل — 5 أصعب',
     match_title: 'تحليل المباراة', back: 'رجوع',
     gw_fixtures: 'مواجهات الجولة',
+    per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
+    stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
+    stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
+    matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
+    ict: 'ICT', yellow: 'أصفر', red: 'أحمر',
+    side_att: 'هجوم', side_def: 'دفاع', p_n: 'آخر {n} جولات',
     fx_note: 'بيتحدث تلقائيًا بعد الجولة · الجولة {gw} الجاية · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
     conceded_title: 'استقبال الفرص', conceded_pos: 'حسب مركز اللاعب', conceded_loc: 'حسب مكان التسديدة',
     zone_left: 'شمال', zone_centre: 'وسط', zone_right: 'يمين',
@@ -129,6 +136,12 @@ const I18N = {
     no_data: 'Data is still being generated. Try again in a moment.',
     match_title: 'Match analysis', back: 'Back',
     gw_fixtures: 'Gameweek fixtures',
+    per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
+    stale_old: 'Data is behind — last update {t}.',
+    stale_failed: 'The last data run failed — showing data from {t}.',
+    matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
+    ict: 'ICT', yellow: 'Yellow', red: 'Red',
+    side_att: 'Attack', side_def: 'Defence', p_n: 'Last {n} GWs',
     fx_note: 'Refreshes after each gameweek · next up gameweek {gw} · {n} matches · includes the latest matches and the full attacking and defensive numbers.',
     conceded_title: 'Chances conceded', conceded_pos: 'By player position', conceded_loc: 'By shot location',
     zone_left: 'Left', zone_centre: 'Centre', zone_right: 'Right',
@@ -229,6 +242,12 @@ async function boot() {
       getJSON('data/fixtures.json'),
     ]);
     getJSON('data/matches.json', 15000).then((m) => { loadMatchData(m); if (S.tab === 'match') renderMatch(); }).catch((e) => console.warn('matches', e));
+    getJSON('data/history.json', 20000).then((h) => {
+      S.history = h;
+      S.history.maxGw = histMaxGw();
+      initPeriodControls();
+      renderPlayerTable();
+    }).catch((e) => console.warn('history', e));
     S.meta = meta;
     S.teams = teams;
     S.players = players;
@@ -309,31 +328,198 @@ function startDeadline() {
 
 function renderUpdated() {
   const el = $('#updated');
-  if (!el) return;
   const at = S.meta && S.meta.generated_at;
-  el.textContent = at ? t('updated', { t: fmtDate(at) }) : t('never');
+  if (el) el.textContent = at ? t('updated', { t: fmtDate(at) }) : t('never');
+
+  // A stale cycle must be visible on the page, not only in the footer.
+  const banner = $('#stale-banner');
+  if (!banner) return;
+  const ageMin = at ? (Date.now() - new Date(at).getTime()) / 60000 : Infinity;
+  const failed = Boolean(S.meta && S.meta.stale);
+  if (failed) {
+    banner.hidden = false;
+    banner.className = 'stale-banner is-bad';
+    banner.textContent = t('stale_failed', { t: at ? fmtDate(at) : t('never') });
+  } else if (ageMin > 45) {
+    banner.hidden = false;
+    banner.className = 'stale-banner';
+    banner.textContent = t('stale_old', { t: at ? fmtDate(at) : t('never') });
+  } else {
+    banner.hidden = true;
+  }
+}
+
+/* ------------------------------------------------------- period stats */
+/* data/history.json holds one row per player per match, so the period,
+   home/away and per-90 filters all come from the same feed. Season totals
+   from it match data/players.json exactly. */
+
+const HIDX = {};
+function histIndex() {
+  if (!S.history || !S.history.fields) return null;
+  if (Object.keys(HIDX).length) return HIDX;
+  S.history.fields.forEach((f, i) => (HIDX[f] = i));
+  return HIDX;
+}
+
+function histMaxGw() {
+  const idx = histIndex();
+  if (!idx || !S.history) return 0;
+  let max = 0;
+  Object.keys(S.history.players).forEach((id) => {
+    (S.history.players[id] || []).forEach((r) => {
+      const gw = r[idx.round];
+      if (gw > max) max = gw;
+    });
+  });
+  return max;
+}
+
+function periodRows(id) {
+  const idx = histIndex();
+  if (!idx) return null;
+  const rows = (S.history.players[id] || []);
+  const f = S.filters;
+  const from = f.period === 'all' ? 0 : Math.max(1, S.history.maxGw - Number(f.period) + 1);
+  return rows.filter((r) => {
+    if (from && (r[idx.round] || 0) < from) return false;
+    if (f.venue !== 'all') {
+      const home = Boolean(r[idx.was_home]);
+      if (f.venue === 'home' && !home) return false;
+      if (f.venue === 'away' && home) return false;
+    }
+    return true;
+  });
+}
+
+function statOf(p) {
+  const idx = histIndex();
+  if (!idx) return null;
+  const rows = periodRows(p.id);
+  if (!rows) return null;
+  const sum = (k) => rows.reduce((a, r) => a + (r[idx[k]] || 0), 0);
+  const minutes = sum('minutes');
+  const matches = rows.filter((r) => (r[idx.minutes] || 0) > 0).length;
+  const factor = S.filters.per90 ? (minutes > 0 ? 90 / minutes : 0) : 1;
+  const scale = (v) => v * factor;
+  const pts = sum('total_points');
+  return {
+    matches,
+    min: minutes,
+    pts: scale(pts),
+    ppg: matches ? pts / matches : 0,
+    g: scale(sum('goals_scored')),
+    a: scale(sum('assists')),
+    xgi: scale(sum('expected_goals') + sum('expected_assists')),
+    bon: scale(sum('bonus')),
+    bps: scale(sum('bps')),
+    ict: scale(sum('ict_index')),
+    th: scale(sum('threat')),
+    cr: scale(sum('creativity')),
+    inf: scale(sum('influence')),
+    sv: scale(sum('saves')),
+    cs: scale(sum('clean_sheets')),
+    gc: scale(sum('goals_conceded')),
+    yc: scale(sum('yellow_cards')),
+    rc: scale(sum('red_cards')),
+  };
+}
+
+function initPeriodControls() {
+  const sel = $('#period-filter');
+  if (!sel || !S.history) return;
+  const max = S.history.maxGw || 0;
+  const opts = [`<option value="all">${esc(t('p_all'))}</option>`];
+  for (let n = 1; n <= Math.min(max, 11); n++) opts.push(`<option value="${n}">${esc(n === 1 ? t('p_1') : t('p_n', { n }))}</option>`);
+  sel.innerHTML = opts.join('');
+  sel.value = String(S.filters.period);
+
+  const venue = $('#venue-seg');
+  if (venue) venue.innerHTML = [['all', t('all')], ['home', t('venue_home')], ['away', t('venue_away')]]
+    .map(([k, label]) => `<button type="button" data-venue="${k}" class="${S.filters.venue === k ? 'is-active' : ''}">${esc(label)}</button>`).join('');
+
+  const side = $('#side-seg');
+  if (side) side.innerHTML = [['all', t('all')], ['att', t('side_att')], ['def', t('side_def')]]
+    .map(([k, label]) => `<button type="button" data-side="${k}" class="${S.filters.side === k ? 'is-active' : ''}">${esc(label)}</button>`).join('');
+
+  const paint = () => {
+    const per = $('#per90-btn'); const played = $('#played-btn');
+    if (per) { per.classList.toggle('is-on', S.filters.per90); per.setAttribute('aria-pressed', String(S.filters.per90)); }
+    if (played) { played.classList.toggle('is-on', S.filters.playedOnly); played.setAttribute('aria-pressed', String(S.filters.playedOnly)); }
+  };
+  paint();
+
+  sel.addEventListener('change', (e) => { S.filters.period = e.target.value; renderPlayerTable(); });
+  if (venue) venue.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-venue]'); if (!b) return;
+    S.filters.venue = b.dataset.venue;
+    $$('[data-venue]', venue).forEach((x) => x.classList.toggle('is-active', x.dataset.venue === S.filters.venue));
+    renderPlayerTable();
+  });
+  if (side) side.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-side]'); if (!b) return;
+    S.filters.side = b.dataset.side;
+    $$('[data-side]', side).forEach((x) => x.classList.toggle('is-active', x.dataset.side === S.filters.side));
+    renderPlayerTable();
+  });
+  const per = $('#per90-btn');
+  if (per) per.addEventListener('click', () => { S.filters.per90 = !S.filters.per90; paint(); renderPlayerTable(); });
+  const played = $('#played-btn');
+  if (played) played.addEventListener('click', () => { S.filters.playedOnly = !S.filters.playedOnly; paint(); renderPlayerTable(); });
 }
 
 /* --------------------------------------------------------------- players */
 const COLS = [
-  { key: 'name', label: 'player', cls: 'p-cell', sortable: true },
-  { key: 'c', label: 'price', sortable: true },
-  { key: 'pts', label: 'pts', sortable: true },
-  { key: 'form', label: 'form', sortable: true },
-  { key: 'ppg', label: 'ppg', sortable: true, hide: 'hide-sm' },
-  { key: 'min', label: 'min', sortable: true, hide: 'hide-sm' },
-  { key: 'g', label: 'goals', sortable: true, hide: 'hide-sm' },
-  { key: 'a', label: 'assists', sortable: true, hide: 'hide-sm' },
-  { key: 'xgi', label: 'xgi', sortable: true, hide: 'hide-sm' },
-  { key: 'own', label: 'own', sortable: true, hide: 'hide-sm' },
-  { key: 'fdr', label: 'next5', sortable: true, hide: 'hide-sm' },
+  { key: 'name', label: 'player', cls: 'p-cell', sortable: true, group: 'base' },
+  { key: 'c', label: 'price', sortable: true, group: 'base', fmt: 'price' },
+  { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'pts' },
+  { key: 'form', label: 'form', sortable: true, group: 'base', fmt: 'f1' },
+  { key: 'ppg', label: 'ppg', sortable: true, group: 'base', fmt: 'f1', hide: 'hide-sm' },
+  { key: 'matches', label: 'matches', sortable: true, group: 'base', fmt: 'n', hide: 'hide-sm' },
+  { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', hide: 'hide-sm' },
+  { key: 'g', label: 'goals', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'a', label: 'assists', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'xg', label: 'xg', sortable: true, group: 'att', fmt: 'f2' },
+  { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
+  { key: 'xgi', label: 'xgi', sortable: true, group: 'att', fmt: 'f2' },
+  { key: 'th', label: 'threat', sortable: true, group: 'att', fmt: 'f0', hide: 'hide-sm' },
+  { key: 'cr', label: 'creativity', sortable: true, group: 'att', fmt: 'f0', hide: 'hide-sm' },
+  { key: 'inf', label: 'influence', sortable: true, group: 'att', fmt: 'f0', hide: 'hide-sm' },
+  { key: 'ict', label: 'ict', sortable: true, group: 'att', fmt: 'f1', hide: 'hide-sm' },
+  { key: 'bon', label: 'bonus', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
+  { key: 'bps', label: 'bps', sortable: true, group: 'att', fmt: 'n', hide: 'hide-sm' },
+  { key: 'cs', label: 'cs', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
+  { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
+  { key: 'sv', label: 'saves', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
+  { key: 'yc', label: 'yellow', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
+  { key: 'rc', label: 'red', sortable: true, group: 'def', fmt: 'n', hide: 'hide-sm' },
+  { key: 'own', label: 'own', sortable: true, group: 'base', fmt: 'pct', hide: 'hide-sm' },
+  { key: 'fdr', label: 'next5', sortable: true, group: 'base', hide: 'hide-sm' },
 ];
 
+/* Which columns show depends on the all / attack / defence toggle, the same
+   way the original site grouped them. */
+function visibleCols() {
+  const side = S.filters.side;
+  return COLS.filter((c) => c.group === 'base' || side === 'all' || c.group === side);
+}
+
+
 function renderPlayerHead() {
-  $('#phead').innerHTML = COLS.map((c) => {
+  $('#phead').innerHTML = visibleCols().map((c) => {
     const active = S.sort.key === c.key;
     return `<th class="${c.cls || ''} ${c.hide || ''} ${c.sortable ? 'sortable' : ''} ${active ? 'is-sorted' : ''}" data-sort="${c.key}">${esc(t(c.label))}<span class="arrow">${active ? (S.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
   }).join('');
+}
+
+function fmtCell(kind, v) {
+  if (v == null || v === '' || (typeof v === 'number' && isNaN(v))) return '—';
+  if (kind === 'price') return fmtPrice(v);
+  if (kind === 'f0') return fmtN(v);
+  if (kind === 'f1') return fmt1(v);
+  if (kind === 'f2') return fmt2(v);
+  if (kind === 'pct') return fmt1(v) + '%';
+  return fmtN(v);
 }
 
 function applyFilters() {
@@ -350,6 +536,10 @@ function applyFilters() {
       if (f.band === '80-100' && !(c > 80 && c <= 100)) return false;
       if (f.band === '100+' && !(c > 100)) return false;
     }
+    if (f.playedOnly) {
+      const st = statOf(p);
+      if (!st || st.matches === 0) return false;
+    }
     if (q) {
       const team = S.teamMap[p.t];
       const hay = (p.n + ' ' + p.f + ' ' + p.s + ' ' + (team ? team.name + ' ' + team.short : '')).toLowerCase();
@@ -360,8 +550,13 @@ function applyFilters() {
 
   const key = S.sort.key;
   const dir = S.sort.dir;
+  const periodActive = f.period !== 'all' || f.venue !== 'all' || f.per90 || f.playedOnly;
   const val = (p) => {
     if (key === 'name') return p.n.toLowerCase();
+    if (periodActive) {
+      const st = statOf(p);
+      if (st && st[key] != null) return Number(st[key]);
+    }
     if (key === 'fdr') {
       const fx = nextFixtures(p.t, 5);
       return fx.length ? fx.reduce((s, x) => s + x.diff, 0) / fx.length : 9;
@@ -381,7 +576,10 @@ function renderPlayerTable() {
   if (!S.ready) return;
   applyFilters();
   renderPlayerHead();
+  const periodActive = S.filters.period !== 'all' || S.filters.venue !== 'all' || S.filters.per90 || S.filters.playedOnly;
+  const cols = visibleCols();
   const rows = S.view.map((p) => {
+    const st = periodActive ? statOf(p) : null;
     const team = S.teamMap[p.t];
     const fx = nextFixtures(p.t, 5);
     const chips = fx.length
@@ -390,23 +588,24 @@ function renderPlayerTable() {
     const dots = fx.length
       ? `<span class="mini-fdr">${fx.map((f) => `<i class="${diffClass(f.diff)}" title="${esc((S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?') + ' ' + (f.home ? '(H)' : '(A)'))}"></i>`).join('')}</span>`
       : '';
-    return `<tr data-id="${p.id}">
-      <td class="p-cell">
+    const cells = cols.map((c) => {
+      if (c.key === 'name') {
+        return `<td class="p-cell">
         <span class="p-name">${esc(p.n)}</span>
         <span class="p-sub"><span class="pos pos-${p.p}">${POS_SHORT[p.p] || ''}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
         ${dots}
-      </td>
-      <td class="num">${fmtPrice(p.c)}</td>
-      <td class="num"><b>${fmtN(p.pts)}</b></td>
-      <td class="num dim">${fmt1(p.form)}</td>
-      <td class="num dim hide-sm">${fmt1(p.ppg)}</td>
-      <td class="num dim hide-sm">${fmtN(p.min)}</td>
-      <td class="num">${fmtN(p.g)}</td>
-      <td class="num">${fmtN(p.a)}</td>
-      <td class="num dim hide-sm">${fmt2((p.xg || 0) + (p.xa || 0))}</td>
-      <td class="num dim hide-sm">${fmt1(p.own)}%</td>
-      <td class="num hide-sm"><span class="fdr">${chips}</span></td>
-    </tr>`;
+      </td>`;
+      }
+      if (c.key === 'fdr') return `<td class="num hide-sm"><span class="fdr">${chips}</span></td>`;
+      if (c.key === 'c') return `<td class="num">${fmtPrice(p.c)}</td>`;
+      if (c.key === 'form' && st) return `<td class="num dim">${fmt1(st.ppg)}</td>`;
+      if (c.key === 'own') return `<td class="num dim hide-sm">${fmt1(p.own)}%</td>`;
+      const raw = st && st[c.key] != null ? st[c.key] : p[c.key];
+      const cls = `num${c.key === 'pts' ? '' : ' dim'}${c.hide ? ' ' + c.hide : ''}`;
+      const body = c.fmt === 'f1' || c.fmt === 'f2' ? fmtCell(c.fmt, raw) : fmtCell(c.fmt, raw);
+      return `<td class="${cls}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
+    }).join('');
+    return `<tr data-id="${p.id}">${cells}</tr>`;
   });
   $('#pbody').innerHTML = rows.join('');
   const count = $('#player-count');

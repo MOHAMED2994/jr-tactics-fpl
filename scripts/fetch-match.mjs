@@ -195,9 +195,24 @@ async function main() {
   const cache = await loadCache();
   let stats_matched = 0;
   let stats_players = 0;
+
+  // Skip fixtures already in the file: a ten-minute schedule must not re-fetch
+  // 180 matches every cycle. Pass --refresh to rebuild from scratch.
+  const force = process.argv.includes('--refresh');
+  const already = new Set();
+  if (!force) {
+    try {
+      const prev = JSON.parse(await readFile('data/matches.json', 'utf8'));
+      for (const g of prev.gameweeks || []) for (const f of g.fixtures || []) already.add(f.id);
+    } catch { /* first run */ }
+  }
   const gameweeks = new Map();
 
-  const targets = ONLY_GW ? finished.filter((f) => f.gameweek && f.gameweek.gameweek === ONLY_GW) : finished;
+  let targets = ONLY_GW ? finished.filter((f) => f.gameweek && f.gameweek.gameweek === ONLY_GW) : finished;
+  targets = targets.filter((f) => !already.has(f.id));
+  if (!targets.length) {
+    console.log('match data is current — nothing to fetch');
+  }
   console.log(`processing ${targets.length} fixtures…`);
 
   for (const f of targets) {

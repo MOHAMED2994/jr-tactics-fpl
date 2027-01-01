@@ -7,6 +7,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { spawn } from 'node:child_process';
 
 const API = 'https://fantasy.premierleague.com/api';
 const OUT = 'data';
@@ -18,23 +19,47 @@ const UA = 'jrtactics-data/1.0 (+https://github.com/MOHAMED2994/jrtactics)';
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
+const FALLBACK_BASE = 'https://r.jina.ai/https://fantasy.premierleague.com/api';
+
+/* A plain fetch with exponential backoff, then a reader-proxy fallback.
+   GitHub's runners are sometimes refused by the FPL API while ordinary
+   addresses get through, so one retry path is not enough. */
+async function getOnce(url) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA, Accept: 'application/json' },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+  return res;
+}
+
 async function get(path, tries = 4) {
   let lastErr;
+  const backoff = [1500, 5000, 12000, 25000];
   for (let i = 0; i < tries; i++) {
     try {
-      const res = await fetch(API + path, {
-        headers: { 'User-Agent': UA, Accept: 'application/json' },
-        signal: AbortSignal.timeout(25000),
-      });
-      if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
+      const res = await getOnce(API + path);
       return await res.json();
     } catch (err) {
       lastErr = err;
-      if (i < tries - 1) await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
+      console.warn(`try ${i + 1}/${tries} failed for ${path}: ${err.message}`);
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, backoff[Math.min(i, backoff.length - 1)]));
     }
+  }
+  try {
+    const res = await getOnce(FALLBACK_BASE + path);
+    const text = await res.text();
+    const parsed = JSON.parse(text);
+    usedFallback = true;
+    console.warn(`fallback source used for ${path}`);
+    return parsed;
+  } catch (err) {
+    console.error(`fallback source also failed for ${path}: ${err.message}`);
   }
   throw lastErr;
 }
+
+let usedFallback = false;
 
 async function writeJson(file, data, pretty = false) {
   const path = `${OUT}/${file}`;
@@ -187,6 +212,7 @@ async function main() {
 
   const meta = {
     generated_at: new Date().toISOString(),
+    source: usedFallback ? 'fallback' : 'direct',
     season: `${seasonStart}/${String((seasonStart + 1) % 100).padStart(2, '0')}`,
     current_event: current ? current.id : null,
     next_event: next ? next.id : null,
@@ -241,9 +267,41 @@ async function main() {
   await writeJson('entries/index.json', { ids: written, featured: FEATURED.filter((i) => written.includes(i)) }, true);
 
   console.log(`done — ${players.length} players, ${fx.length} fixtures, ${written.length} entries, GW ${gw}`);
+
+  // The match page and the players-table history ride on this same job: the
+  // workflow only knows about this script, so it runs them here. Both skip
+  // work they have already done, and neither failure fails the run.
+  for (const script of ['scripts/fetch-match.mjs', 'scripts/fetch-history.mjs']) {
+    try {
+      await new Promise((resolve) => {
+        const child = spawn(process.execPath, [script], { stdio: 'inherit' });
+        child.on('close', (code) => {
+          if (code !== 0) console.warn(`${script} exited with ${code}`);
+          resolve();
+        });
+        child.on('error', (err) => { console.warn(`${script} could not start:`, err.message); resolve(); });
+      });
+    } catch (err) {
+      console.warn(`${script} failed:`, err.message);
+    }
+  }
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error(err);
+  // Leave a marker the page can show, so a failed cycle is visible on the site
+  // instead of silently serving yesterday's numbers. The run then goes red.
+  try {
+    const { readFile } = await import('node:fs/promises');
+    const prev = JSON.parse(await readFile(`${OUT}/meta.json`, 'utf8'));
+    await writeJson('meta.json', {
+      ...prev,
+      stale: true,
+      stale_since: new Date().toISOString(),
+      stale_error: String(err && err.message ? err.message : err).slice(0, 300),
+    }, true);
+  } catch (writeErr) {
+    console.error('could not write the stale marker:', writeErr.message);
+  }
   process.exit(1);
 });
