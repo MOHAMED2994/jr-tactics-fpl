@@ -39,6 +39,7 @@ const rows = clubArr.map((c) => {
     id: c.id,
     short: c.short,
     opp: opp.short,
+    oppId: opp.id,
     ha: fx.ha,
     diff: fx.diff || 3,
     xgc: round(c.xgc, 2),

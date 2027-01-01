@@ -6,6 +6,7 @@
 const API = 'https://fantasy.premierleague.com/api';
 const BADGE = (code) => `https://resources.premierleague.com/premierleague/badges/70/t${code}.png`;
 const PHOTO = (code) => `https://resources.premierleague.com/premierleague/photos/players/110x140/p${code}.png`;
+const SHIRT = (teamCode) => `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${teamCode}-110.png`;
 const DEFAULT_ENTRY = 41311;
 
 /* Storage can throw in hardened or in-app browsers; never let it break boot. */
@@ -781,7 +782,7 @@ function renderPlayerTable() {
         <div class="p-row">
           <span class="p-photo-wrap">
             <span class="p-photo-ph">${esc((p.n || '?').slice(0, 1))}</span>
-            <img class="p-photo-inline" src="${PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.display='none'" />
+            <img class="p-shirt-inline" src="${team && team.code ? SHIRT(team.code) : PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.display='none'" />
           </span>
           <div class="p-txt">
             <span class="p-name">${esc(p.n)}</span>
@@ -791,7 +792,7 @@ function renderPlayerTable() {
       </td>`;
       }
       const pinCls = c.pin ? ' pinned' : '';
-      if (c.photo) return `<td class="p-photo"><img src="${PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></td>`;
+      if (c.photo) return `<td class="p-photo"><img src="${team && team.code ? SHIRT(team.code) : PHOTO(p.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /></td>`;
       const hideCls = c.hide ? ' ' + c.hide : '';
       if (c.key === 'c') return `<td class="num${pinCls}${hideCls}">${fmtPrice(p.c)}</td>`;
       if (c.key === 'own') return `<td class="num dim${pinCls}${hideCls}">${fmt1(p.own)}%</td>`;
@@ -945,7 +946,7 @@ function clubSecCard(r, kind) {
       <img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
       <b>${esc(r.short)}</b>
     </div>
-    <span class="csc-opp">vs ${esc(r.opp)} (${esc(r.ha)})</span>
+    <span class="csc-opp"><img src="${BADGE((teamOf(r.oppId) || {}).code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />vs ${esc(r.opp)} (${esc(r.ha)})</span>
     <span class="csc-reason">${esc(reason)}</span>
     <div class="csc-stats">${stats}</div>
   </article>`;
