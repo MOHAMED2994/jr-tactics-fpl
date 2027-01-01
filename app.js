@@ -244,7 +244,8 @@ async function boot() {
   bindUI();
   const hashTab = () => {
     const h = (location.hash || '').replace('#', '');
-    if (['players', 'clubs', 'team', 'match'].includes(h) && h !== S.tab) setTab(h, true);
+    if (h === 'match') { openMatch(); return; }
+    if (['players', 'clubs', 'team'].includes(h) && h !== S.tab) setTab(h, true);
   };
   hashTab();
   window.addEventListener('hashchange', hashTab);
@@ -283,7 +284,6 @@ async function boot() {
     bindMatchUI();
     renderMatchStrip();
     if (S.tab === 'team') ensureTeam();
-    if (S.tab === 'match') renderMatch();
   } catch (err) {
     console.error(err);
     showBootError();
@@ -945,7 +945,6 @@ function setTab(tab, fromHash) {
   if (!fromHash && history.replaceState) history.replaceState(null, '', '#' + tab);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (tab === 'team') ensureTeam();
-  if (tab === 'match') renderMatch();
 }
 
 function ensureTeam() {
@@ -1198,7 +1197,7 @@ function nextEventFixtures() {
 }
 
 function renderMatchStrip() {
-  const strips = [$('#fx-strip'), $('#fx-strip-home')].filter(Boolean);
+  const strips = [$('#fx-strip'), $('#fx-strip-home'), $('#fx-strip-clubs')].filter(Boolean);
   const list = nextEventFixtures();
   if (!list.length) { strips.forEach((el) => (el.innerHTML = '')); return; }
   const { h, a } = S.match;
@@ -1214,11 +1213,9 @@ function renderMatchStrip() {
   }).join('');
   strips.forEach((el) => (el.innerHTML = html));
 
-  const note = $('#fx-note');
-  if (note) {
-    const gw = list.length ? list[0].e : null;
-    note.textContent = t('fx_note', { gw: gw == null ? '—' : gw, n: fmtN(list.length) });
-  }
+  const gw = list.length ? list[0].e : null;
+  const noteText = t('fx_note', { gw: gw == null ? '—' : gw, n: fmtN(list.length) });
+  [$('#fx-note'), $('#fx-note-clubs')].filter(Boolean).forEach((el) => (el.textContent = noteText));
 }
 
 function renderMatch() {
@@ -1257,14 +1254,29 @@ function renderMatch() {
   $('#match-source').textContent = t('match_source', { p: n ? t('p_' + n) : t('p_all') });
 }
 
+function openMatch(h, a) {
+  if (h != null) { S.match.h = Number(h); S.match.a = Number(a); }
+  renderMatch();
+  const sheet = $('#view-match');
+  if (sheet) { sheet.classList.add('is-open'); sheet.setAttribute('aria-hidden', 'false'); }
+  document.body.classList.add('sheet-open');
+}
+
+function closeMatch() {
+  const sheet = $('#view-match');
+  if (sheet) { sheet.classList.remove('is-open'); sheet.setAttribute('aria-hidden', 'true'); }
+  document.body.classList.remove('sheet-open');
+}
+
 function bindMatchUI() {
-  [$('#fx-strip'), $('#fx-strip-home')].filter(Boolean).forEach((strip) => strip.addEventListener('click', (e) => {
+  [$('#fx-strip'), $('#fx-strip-home'), $('#fx-strip-clubs')].filter(Boolean).forEach((strip) => strip.addEventListener('click', (e) => {
     const b = e.target.closest('[data-h]');
     if (!b) return;
-    S.match.h = Number(b.dataset.h); S.match.a = Number(b.dataset.a);
-    setTab('match');
-    renderMatch();
+    openMatch(b.dataset.h, b.dataset.a);
   }));
+  const close = $('#match-close');
+  if (close) close.addEventListener('click', closeMatch);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMatch(); });
   const row = $('#period-row');
   if (row) row.addEventListener('click', (e) => {
     const b = e.target.closest('[data-period]');
@@ -1279,8 +1291,6 @@ function bindMatchUI() {
     S.match.mode = b.dataset.mode;
     renderMatch();
   });
-  const back = $('#match-back');
-  if (back) back.addEventListener('click', () => setTab('clubs'));
   const open = $('#open-match');
-  if (open) open.addEventListener('click', () => setTab('match'));
+  if (open) open.addEventListener('click', () => openMatch());
 }

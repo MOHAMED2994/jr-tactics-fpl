@@ -95,6 +95,11 @@
 
   <section class="view" id="view-clubs">
     <div class="section-head">
+      <h2 data-i18n="gw_fixtures">مواجهات الجولة</h2>
+    </div>
+    <div class="fx-strip fx-strip-bleed" id="fx-strip-clubs"></div>
+    <p class="fx-note" id="fx-note-clubs"></p>
+    <div class="section-head">
       <h2 data-i18n="table_title">جدول الدوري</h2>
       <span class="muted" data-i18n="table_sub">الترتيب والنقاط والفورم</span>
     </div>
@@ -126,20 +131,24 @@
     <div id="entry-result"></div>
   </section>
 
-  <section class="view" id="view-match">
-    <div class="section-head">
-      <h2 data-i18n="match_title">تحليل المباراة</h2>
-      <button class="link" id="match-back" type="button" data-i18n="back">رجوع</button>
+  <section class="match-sheet" id="view-match" aria-hidden="true">
+    <div class="match-sheet-bar">
+      <button class="sheet-x" id="match-close" type="button" aria-label="close">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <span class="match-sheet-title" id="match-title-text"></span>
     </div>
-    <div class="fx-strip" id="fx-strip"></div>
-    <div class="period-row" id="period-row"></div>
-    <div class="zones-pair" id="zones-pair"></div>
-    <div class="section-head">
-      <h2 data-i18n="conceded_title">استقبال الفرص</h2>
+    <div class="match-sheet-body">
+      <div class="fx-strip fx-strip-bleed" id="fx-strip"></div>
+      <div class="period-row" id="period-row"></div>
+      <div class="zones-pair" id="zones-pair"></div>
+      <div class="section-head">
+        <h2 data-i18n="conceded_title">استقبال الفرص</h2>
+      </div>
+      <div class="seg seg-wide" id="conceded-seg" role="group" aria-label="conceded mode"></div>
+      <div id="conceded-body"></div>
+      <p class="source-note" id="match-source"></p>
     </div>
-    <div class="seg seg-wide" id="conceded-seg" role="group" aria-label="conceded mode"></div>
-    <div id="conceded-body"></div>
-    <p class="source-note" id="match-source"></p>
   </section>
 
 </main>
