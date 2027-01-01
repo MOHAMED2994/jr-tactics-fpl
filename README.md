@@ -126,3 +126,34 @@ scripts/fetch-match.mjs  the match-page fetcher (Premier League + FPL)
 python3 -m http.server 8000      # serve the folder
 node scripts/fetch.mjs           # refresh data/ from the FPL API
 ```
+
+## Where the numbers come from (players and clubs tables)
+
+Every statistic in the players table is computed from `data/player-matches.json`:
+one row per player per match, and nothing reads a stored season total. The
+period filter, the venue filter, the per-90 toggle and the position/side filters
+all re-aggregate the same rows, so the column set never changes and two columns
+can never answer different questions.
+
+Rows are built by `scripts/build-player-matches.mjs` from:
+
+- **FPL element-summary** — gameweek, fixture, home/away, minutes, points, goals,
+  assists, xG, xA, xGI, bonus, BPS, saves, clean sheets, goals conceded,
+  defensive contributions, cards.
+- **FotMob match pages** (181 played matches) — touches in the opposition box,
+  chances created, shots, shots on target, non-penalty xG, and set-piece goals
+  counted from the shot map.
+
+Two definitions worth knowing:
+
+- **Shots on target** come from FotMob's per-player match figure, not from the
+  shot-map count used before this change. They can differ by two or three over a
+  season (Haaland: 30 against 33). The FotMob figure is used because it is
+  available per match, so it answers the filters like every other column.
+- **Box touches** for one match (FotMob id 5795600) cannot be tied to a Premier
+  League fixture: the reference list has no club pair for it, so its 29 players
+  are short by that match's touches. Everything else matches the season totals
+  exactly.
+
+Big chances created and big chances missed are not published per player per
+match by any source we can reach, so they are not in the table.
