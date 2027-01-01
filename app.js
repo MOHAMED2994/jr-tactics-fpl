@@ -35,6 +35,7 @@ const S = {
   matchTeams: {},
   plPlayers: null,
   shotmap: null,
+  touches: null,
   clubs: null,
   clubQuery: '',
   clubSide: 'all',
@@ -94,6 +95,7 @@ const I18N = {
     match_source: 'الفرص والمناطق: إحصائيات البريميرليج الرسمية (Opta). xG لكل لاعب: فانتازي البريميرليج. الفترة: {p}.',
     conceded_note: 'نسبة كل مركز من إجمالي xG المستقبل',
     shots_word: 'تسديدة',
+    touches_box: 'لمسات داخل الصندوق',
     played: 'لعب', won: 'ف', drawn: 'ت', lost: 'خ', points: 'نقاط',
     team_ph: 'رقم الفريق (FPL ID)', show: 'عرض',
     entry_hint: 'رقم فريقك موجود في رابط صفحتك على موقع فانتازي.',
@@ -184,6 +186,7 @@ const I18N = {
     match_source: 'Chances and zones: Premier League official stats (Opta). Per-player xG: Fantasy Premier League. Period: {p}.',
     conceded_note: "Each position's share of the xG conceded",
     shots_word: 'shots',
+    touches_box: 'Touches in box',
     load: 'Load', error_retry: 'Retry',
   },
 };
@@ -285,6 +288,10 @@ async function boot() {
       S.shotmap = (d && d.players) || null;
       renderPlayerTable();
     }).catch((e) => console.warn('shotmap', e));
+    getJSON('data/touches.json', 20000).then((d) => {
+      S.touches = (d && d.players) || null;
+      renderPlayerTable();
+    }).catch((e) => console.warn('touches', e));
     getJSON('data/clubs.json', 20000).then((d) => {
       S.clubs = d || null;
       renderClubs();
@@ -561,6 +568,7 @@ const COLS = [
   { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'big_chances_created', label: 'big_created', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
   { key: 'big_chances_missed', label: 'big_missed', sortable: true, group: 'att', fmt: 'n', src: 'pl' },
+  { key: 'tb', label: 'touches_box', sortable: true, group: 'att', fmt: 'n', src: 'tb' },
   { key: 'dc', label: 'def_contrib', sortable: true, group: 'def', fmt: 'n' },
   { key: 'sv', label: 'saves', sortable: true, group: 'def', fmt: 'n' },
 ];
@@ -574,6 +582,7 @@ function visibleCols() {
     if (c.pin) return true;
     if (c.src === 'pl' && periodActive) return false;   // season totals only
     if (c.src === 'sm' && periodActive) return false;   // shot maps are season totals too
+    if (c.src === 'tb' && periodActive) return false;   // touches are season totals too
     return side === 'all' || c.group === side;
   });
 }
@@ -590,11 +599,18 @@ function smStat(p, key) {
   return rec && rec[key] != null ? rec[key] : null;
 }
 
+/* Touches inside the opposition box, summed per player from every FotMob match. */
+function tbStat(p) {
+  const rec = S.touches && p.id != null ? S.touches[String(p.id)] : null;
+  return rec == null ? null : rec;
+}
+
 /* One accessor for both the table and the sort, so a column never sorts on a
    different number from the one it shows. */
 function colValue(p, c, st) {
   if (c.src === 'pl') return plStat(p, c.key);
   if (c.src === 'sm') return smStat(p, c.key);
+  if (c.src === 'tb') return tbStat(p);
   if (st && st[c.key] != null) return st[c.key];
   if (c.key === 'xgi' && p.xgi == null) return (p.xg || 0) + (p.xa || 0);
   return p[c.key];
@@ -728,6 +744,7 @@ function renderPlayerTable() {
       let raw;
       if (c.src === 'pl') raw = plStat(p, c.key);
       else if (c.src === 'sm') raw = smStat(p, c.key);
+      else if (c.src === 'tb') raw = tbStat(p);
       else raw = st && st[c.key] != null ? st[c.key] : colValue(p, c, st);
       const body = fmtCell(c.fmt, raw);
       const cls = `num${c.key === 'pts' ? '' : ' dim'}${pinCls}${c.hide ? ' ' + c.hide : ''}`;
