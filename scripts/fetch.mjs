@@ -293,7 +293,9 @@ async function main() {
   // The match page and the players-table history ride on this same job: the
   // workflow only knows about this script, so it runs them here. Both skip
   // work they have already done, and neither failure fails the run.
-  for (const script of ['scripts/fetch-match.mjs', 'scripts/fetch-history.mjs']) {
+  // the tables read one row per player per match and one row per club per
+  // match, so those files are rebuilt on every refresh, after the raw feeds
+  for (const script of ['scripts/fetch-match.mjs', 'scripts/fetch-history.mjs', 'scripts/build-player-matches.mjs', 'scripts/build-club-matches.mjs']) {
     try {
       await new Promise((resolve) => {
         const child = spawn(process.execPath, [script], { stdio: 'inherit' });

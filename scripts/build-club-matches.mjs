@@ -21,8 +21,10 @@ const key = (n) => ALIAS[norm(n)] || norm(n);
 
 async function main() {
   const base = await read('data/club-matches.json');
-  const bf = await read('/tmp/bf_partial_saved.json');
-  const fmTeams = await read('/tmp/fm_teams.json');
+  const readIf = async (p, f) => { try { return await read(p); } catch (e) { return f; } };
+  const bf = await readIf('/tmp/bf_partial_saved.json', { structured: { matches: [] } });
+  const fmTeams = await readIf('/tmp/fm_teams.json', {});
+  const prev = new Map(base.rows.map((r) => [`${r.f}|${r.t}`, r]));
   const matches = await read('data/matches.json');
   const teams = await read('data/teams.json');
 
@@ -85,7 +87,12 @@ async function main() {
       out.xg = fm.xg;
       out.xgc = fm.xgc;
       if (fm.xg != null) withXg += 1;
-    } else { out.xg = null; out.xgc = null; }
+    } else {
+      // no FotMob cache on disk: keep what the published file already had
+      const p = prev.get(`${r.f}|${r.t}`);
+      out.xg = p && p.xg != null ? p.xg : null;
+      out.xgc = p && p.xgc != null ? p.xgc : null;
+    }
     const sc = (score[r.f] || {})[r.t];
     if (sc) { out.goals = sc[0]; out.goals_conceded = sc[1]; }
     const gf = Number(out.goals);

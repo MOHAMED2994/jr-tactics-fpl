@@ -24,16 +24,20 @@ const ALIAS = {
 };
 const key = (n) => ALIAS[norm(n)] || norm(n);
 
+const readIf = async (p, fallback) => { try { return await read(p); } catch (e) { return fallback; } };
+
 async function main() {
   const history = await read('data/history.json');
   const matches = await read('data/matches.json');
-  const shots = await read('/tmp/matchshots.json');
-  const touches = await read('/tmp/touches.json');
-  let fmExtra = { matches: {} };
-  try { fmExtra = await read('/tmp/fm-player-matches.json'); } catch (e) { console.warn('no per-match FotMob stats yet:', e.message); }
-  const bf = await read('/tmp/bf_partial_saved.json');
-  const fmTeams = await read('/tmp/fm_teams.json');
-  const links = await read('/tmp/shotmap_links_final.json');
+  const shots = await readIf('/tmp/matchshots.json', { matches: {} });
+  const touches = await readIf('/tmp/touches.json', { matches: {} });
+  const fmExtra = await readIf('/tmp/fm-player-matches.json', { matches: {} });
+  const bf = await readIf('/tmp/bf_partial_saved.json', { structured: { matches: [] } });
+  const fmTeams = await readIf('/tmp/fm_teams.json', {});
+  const links = await readIf('/tmp/shotmap_links_final.json', { links: {} });
+  const previous = await readIf('data/player-matches.json', null);
+  const prevCols = (previous && previous.columns) || [];
+  const prevPlayers = (previous && previous.players) || {};
 
   const fplByPid = new Map();
   for (const [fplId, rec] of Object.entries(links.links || {})) fplByPid.set(String(rec.pid), Number(fplId));
@@ -127,6 +131,26 @@ async function main() {
   const teamOf = {};
   squad.forEach((pl) => { teamOf[pl.id] = pl.t; });
 
+  // per-field carry-forward: whatever the raw caches on disk could not supply
+  // (they are absent on a scheduled refresh) is taken from the published file
+  // for the same fixture and player, so a refresh never blanks a column
+  const prevIdx = {};
+  prevCols.forEach((c, i) => { prevIdx[c] = i; });
+  const prevExtra = {};
+  Object.entries(prevPlayers).forEach(([fplId, rows]) => {
+    (rows || []).forEach((r) => {
+      const fx = r[prevIdx.fixture];
+      const grab = (k) => (prevIdx[k] != null ? r[prevIdx[k]] : null);
+      prevExtra[`${fx}|${fplId}`] = { sh: grab('sh'), ibox: grab('ibox'), tb: grab('tb'), sot: grab('sot'), ch: grab('ch'), bcc: grab('bcc'), bcm: grab('bcm'), npxg: grab('npxg'), spg: grab('spg') };
+    });
+  });
+  const pick = (ex, prev, k) => {
+    const v = ex ? ex[k] : null;
+    if (v != null) return v;
+    const pv = prev ? prev[k] : null;
+    return pv == null ? null : pv;
+  };
+
   const FIELDS = history.fields;
   const at = (row, name) => row[FIELDS.indexOf(name)];
   const players = {};
@@ -142,6 +166,7 @@ async function main() {
       const fixtureRow = extra[fixture] || null;
       const ex = fixtureRow ? (fixtureRow[fplId] || { sh: 0, ibox: 0, tb: 0, sot: 0, ch: 0, bcc: 0, bcm: 0, npxg: 0, spg: 0 }) : null;
       const covered = !!fixtureRow && (at(r, 'minutes') || 0) > 0;
+      const pv = prevExtra[`${fixture}|${fplId}`] || null;
       if (covered) withShots += 1;
       if (covered && ex.tb) withTouches += 1;
       out.push([
@@ -165,19 +190,29 @@ async function main() {
         at(r, 'starts'),                      // 17
         at(r, 'yellow_cards'),                // 18
         at(r, 'red_cards'),                   // 19
-        covered ? ex.sh : null,               // 20 shots
-        covered ? ex.ibox : null,             // 21 shots inside the box
-        covered ? ex.tb : null,               // 22 touches in the opposition box
-        covered ? ex.sot : null,              // 23 shots on target
-        covered ? ex.ch : null,               // 24 chances created
-        covered ? ex.bcc : null,              // 25 big chances created
-        covered ? ex.bcm : null,              // 26 big chances missed
-        covered ? ex.npxg : null,             // 27 non-penalty xG
-        covered ? ex.spg : null,              // 28 set-piece goals
+        covered ? pick(ex, pv, 'sh') : (pv ? pv.sh : null),               // 20 shots
+        covered ? pick(ex, pv, 'ibox') : (pv ? pv.ibox : null),           // 21 shots inside the box
+        covered ? pick(ex, pv, 'tb') : (pv ? pv.tb : null),               // 22 touches in the opposition box
+        covered ? pick(ex, pv, 'sot') : (pv ? pv.sot : null),             // 23 shots on target
+        covered ? pick(ex, pv, 'ch') : (pv ? pv.ch : null),               // 24 chances created
+        covered ? pick(ex, pv, 'bcc') : (pv ? pv.bcc : null),             // 25 big chances created
+        covered ? pick(ex, pv, 'bcm') : (pv ? pv.bcm : null),             // 26 big chances missed
+        covered ? pick(ex, pv, 'npxg') : (pv ? pv.npxg : null),           // 27 non-penalty xG
+        covered ? pick(ex, pv, 'spg') : (pv ? pv.spg : null),             // 28 set-piece goals
       ]);
       rows += 1;
     }
     players[fplId] = out;
+  }
+
+  // safety: never replace a file that has per-match extras with one that has
+  // none. That happens when the raw FotMob caches are gone and the carry
+  // forward found nothing to carry, and it would blank six columns silently.
+  const hadExtras = prevCols.includes('tb') && Object.values(prevPlayers).some((rows) => (rows || []).some((r) => r[22] != null));
+  const hasExtras = Object.values(players).some((rows) => rows.some((r) => r[22] != null));
+  if (hadExtras && !hasExtras) {
+    console.error('refusing to write: this build has no per-match extras and the published file does; keeping the published file');
+    process.exit(3);
   }
 
   await writeFile('data/player-matches.json', JSON.stringify({
