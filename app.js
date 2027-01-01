@@ -607,7 +607,7 @@ function initPeriodControls() {
    totals only, so they are dropped when a period or venue filter is active. */
 const COLS = [
   { key: 'name', label: 'player', cls: 'p-cell', sortable: true, group: 'base', pin: true },
-  { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'pts', pin: true },
+  { key: 'pts', label: 'pts', sortable: true, group: 'base', fmt: 'f1', pin: true },
   { key: 'c', label: 'price', sortable: true, group: 'base', fmt: 'price', pin: true },
   { key: 'own', label: 'own', sortable: true, group: 'base', fmt: 'pct', pin: true, hide: 'hide-sm' },
   { key: 'min', label: 'min', sortable: true, group: 'base', fmt: 'n', pin: true, hide: 'hide-sm' },
@@ -786,7 +786,7 @@ function renderPlayerTable() {
           </span>
           <div class="p-txt">
             <span class="p-name">${esc(p.n)}</span>
-            <span class="p-sub"><span class="pos pos-${p.p}">${esc(posLabel(p.p))}</span><span class="team-short">${esc(team ? team.short : '')}</span></span>
+            <span class="p-sub"><span class="pos pos-${p.p}">${esc(posLabel(p.p))}</span><span class="team-short">${esc(team ? team.short : '')}</span>${team && team.code ? `<img class="p-crest" src="${BADGE(team.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />` : ''}</span>
           </div>
         </div>
       </td>`;
