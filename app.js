@@ -820,6 +820,12 @@ function renderClubsTable() {
       }
       const v = r[c.key];
       const body = c.fmt === 'f1' ? fmt1(v) : c.fmt === 'f2' ? fmt2(v) : fmtN(v);
+      // the two strength columns carry his colour scale: strong is teal-green,
+      // middling is cyan, weak is near-black, so the row reads at a glance
+      if (c.key === 'atk' || c.key === 'def') {
+        const tone = v == null ? 'st-lo' : v >= 65 ? 'st-hi' : v >= 40 ? 'st-mid' : 'st-lo';
+        return `<td class="num ${tone} ${c.hide || ''}"><span class="st-badge">${body}</span></td>`;
+      }
       return `<td class="num${c.key === 'pts' ? '' : ' dim'} ${c.hide || ''}">${c.key === 'pts' ? `<b>${body}</b>` : body}</td>`;
     }).join('');
     return `<tr data-club="${r.id}">${cells}<td class="pin-spacer" aria-hidden="true"></td></tr>`;

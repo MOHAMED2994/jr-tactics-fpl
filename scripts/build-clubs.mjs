@@ -94,16 +94,17 @@ async function main() {
   const avgAgainst = list.reduce((a, r) => a + r.xgc / r.matches, 0) / (list.length || 1);
   for (const r of Object.values(rows)) {
     if (r.xg == null || r.xgc == null || !r.matches) { r.atk = null; r.def = null; continue; }
-    r.atk = Math.round(100 * (r.xg / r.matches) / avgFor);
-    r.def = Math.round(100 * avgAgainst / (r.xgc / r.matches));
+    // on a 0-100 scale where 50 is exactly league average, as his own table reads
+    r.atk = Math.round(50 * (r.xg / r.matches) / avgFor);
+    r.def = Math.round(50 * avgAgainst / (r.xgc / r.matches));
   }
 
   await writeFile('data/clubs.json', JSON.stringify({
     generated_at: new Date().toISOString(),
     source: 'Premier League match stats (Opta) per club, FotMob shot maps for the xG split',
     strength: {
-      attack: '100 = league average xG created per match; above 100 is better',
-      defence: '100 = league average xGC per match; above 100 concedes less than average',
+      attack: '50 = league average xG created per match; above 50 is better',
+      defence: '50 = league average xGC per match; above 50 concedes less than average',
       league_avg_xg_for: +avgFor.toFixed(2),
       league_avg_xg_against: +avgAgainst.toFixed(2),
     },

@@ -71,11 +71,11 @@ in the box faced, PPDA, and قوة الدفاع.
 These are two indices on one scale, defined as:
 
 ```
-قوة الهجوم (attack) = 100 × (club xG per match ÷ league average xG per match)
-قوة الدفاع (defence) = 100 × (league average xGC per match ÷ club xGC per match)
+قوة الهجوم (attack) = 50 × (club xG per match ÷ league average xG per match)
+قوة الدفاع (defence) = 50 × (league average xGC per match ÷ club xGC per match)
 ```
 
-100 is exactly league average. Above 100 is better than average on both, so the two numbers can be
+50 is exactly league average, on a 0-100 scale, the way his own table reads. Above 50 is better than average on both, so the two numbers can be
 read against each other and against the league. They are built on xG and xGC rather than goals
 because goals carry finishing and goalkeeping noise; a club creating a lot and conceding little
 scores high on both even in a bad run of results. The league averages used are written into

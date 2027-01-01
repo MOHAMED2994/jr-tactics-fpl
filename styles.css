@@ -86,14 +86,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 }
 .icon-btn:hover{background:var(--bg-hover);color:var(--fg)}
 
-.tabs-pill{padding-bottom:12px}
+.tabs-pill{display:flex;justify-content:center;padding-bottom:12px}
 .tabs-pill .pill{
   display:inline-flex;gap:2px;background:var(--bg-elevated);border-radius:999px;padding:5px;
   box-shadow:var(--shadow-border);max-width:100%;overflow-x:auto;scrollbar-width:none;
 }
 .tabs-pill .pill::-webkit-scrollbar{display:none}
 .tab{
-  padding:9px 22px;border-radius:999px;font-size:14px;font-weight:600;color:var(--fg-muted);
+  padding:9px 22px;border-radius:14px;font-size:14px;font-weight:600;color:var(--fg-muted);
   transition:.18s;white-space:nowrap;
 }
 .tab:hover{color:var(--fg)}
@@ -528,3 +528,12 @@ td.p-cell{text-align:start;min-width:172px;padding-inline-start:14px}
 [data-theme="dark"] .sheet-x{color:#0b0b18}
 .match-sheet-body{padding:12px 16px 40px}
 body.sheet-open{overflow:hidden}
+
+/* strength columns: his colour scale, strong to weak */
+.st-badge{display:inline-block;min-width:38px;padding:3px 8px;border-radius:9px;font-weight:800;font-variant-numeric:tabular-nums}
+.st-hi .st-badge{background:#0f6b5c;color:#eafff9}
+.st-mid .st-badge{background:#0e7490;color:#e6fbff}
+.st-lo .st-badge{background:#12121c;color:#f4f4ff}
+[data-theme="dark"] .st-hi .st-badge{background:#16a085;color:#04120f}
+[data-theme="dark"] .st-mid .st-badge{background:#22a7c4;color:#04141a}
+[data-theme="dark"] .st-lo .st-badge{background:#2a2a3d;color:#f4f4ff}
