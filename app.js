@@ -67,6 +67,15 @@ const I18N = {
     fixtures_title: 'مباريات الأندية القادمة', fixtures_sub: 'سهولة المباراة: 1 أسهل — 5 أصعب',
     match_title: 'تحليل المباراة', back: 'رجوع',
     gw_fixtures: 'مواجهات الجولة',
+    candidates: 'مرشحون للتألق',
+    cand_all: 'الكل',
+    pos_gk_short: 'حارس',
+    pos_def_short: 'دفاع',
+    pos_mid_short: 'وسط',
+    pos_fwd_short: 'هجوم',
+    cand_reason: 'تألق متوقع',
+    cand_pts: 'النقاط',
+    cand_sel: 'الاختيار',
     fx_ft: 'نهاية',
     fx_ht: 'بين الشوطين',
     per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
@@ -160,6 +169,15 @@ const I18N = {
     no_data: 'Data is still being generated. Try again in a moment.',
     match_title: 'Match analysis', back: 'Back',
     gw_fixtures: 'Gameweek fixtures',
+    candidates: 'Players to watch',
+    cand_all: 'All',
+    pos_gk_short: 'GK',
+    pos_def_short: 'DEF',
+    pos_mid_short: 'MID',
+    pos_fwd_short: 'FWD',
+    cand_reason: 'Set to shine',
+    cand_pts: 'Points',
+    cand_sel: 'Owned',
     fx_ft: 'FT',
     fx_ht: 'HT',
     per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
@@ -292,6 +310,10 @@ async function boot() {
       S.shotmap = (d && d.players) || null;
       renderPlayerTable();
     }).catch((e) => console.warn('shotmap', e));
+    getJSON('data/candidates.json', 20000).then((d) => {
+      S.candidates = d || null;
+      renderCandidates();
+    }).catch((e) => console.warn('candidates', e));
     getJSON('data/touches.json', 20000).then((d) => {
       S.touches = (d && d.players) || null;
       renderPlayerTable();
@@ -321,6 +343,7 @@ async function boot() {
     startDeadline();
     bindMatchUI();
     renderMatchStrip();
+    renderCandidates();
     ensureLivePoller();
     if (S.tab === 'team') ensureTeam();
   } catch (err) {
@@ -1394,6 +1417,44 @@ function posGrid(fplId, agg, max) {
   </article>`;
 }
 
+// --- مرشحون للتألق ---------------------------------------------------------
+// Ranked in scripts/build-candidates.mjs from numbers the site already shows:
+// scoring rate plus xGI, weighted by how kind the next fixture is. Nothing is
+// invented on the page; the card shows the same points, ownership and xGI the
+// players table shows.
+function renderCandidates() {
+  const strip = $('#cand-strip');
+  const seg = $('#cand-seg');
+  if (!strip || !seg || !S.candidates) return;
+  if (S.candPos == null) S.candPos = 0;
+  const CAND_POS = { 1: t('pos_gk_short'), 2: t('pos_def_short'), 3: t('pos_mid_short'), 4: t('pos_fwd_short') };
+  seg.innerHTML = [0, 1, 2, 3, 4].map((p) =>
+    `<button class="${S.candPos === p ? 'is-active' : ''}" type="button" data-cp="${p}">${esc(p ? CAND_POS[p] : t('cand_all'))}</button>`).join('');
+  const list = S.candPos ? (S.candidates.byPos[String(S.candPos)] || []) : (S.candidates.all || []);
+  strip.innerHTML = list.map((r) => {
+    const tm = (S.teams || []).find((x) => x.id === r.t);
+    const shirt = tm && tm.code
+      ? `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${tm.code}-110.png`
+      : '';
+    return `<article class="cand-card">
+      <div class="cand-top">
+        <div class="cand-id">
+          <b class="cand-name">${esc(r.n)}</b>
+          <span class="cand-sub"><span class="team-short">${esc(r.club || '')}</span><span class="pos pos-${r.pos}">${esc(CAND_POS[r.pos] || posLabel(r.pos))}</span></span>
+          <span class="cand-opp">vs ${esc(r.opp)} (${esc(r.ha)})</span>
+        </div>
+        ${shirt ? `<img class="cand-shirt" src="${shirt}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />` : ''}
+      </div>
+      <span class="cand-reason">${esc(t('cand_reason'))}</span>
+      <div class="cand-stats">
+        <div><span>${esc(t('cand_pts'))}</span><b>${(Number(r.pts) || 0).toFixed(1)}</b></div>
+        <div><span>${esc(t('cand_sel'))}</span><b>${(Number(r.sel) || 0).toFixed(1)}%</b></div>
+        <div><span>xGI</span><b>${(Number(r.xgi) || 0).toFixed(2)}</b></div>
+      </div>
+    </article>`;
+  }).join('');
+}
+
 function nextEventFixtures() {
   if (!S.fixtures.length) return [];
   const ev = S.fixtures.reduce((m, f) => (m == null || f.e < m ? f.e : m), null);
@@ -1528,6 +1589,13 @@ function renderMatch() {
   const row = $('#period-row');
   row.innerHTML = MATCH_PERIODS.map((n) => `<button class="chip${S.match.period === n ? ' is-on' : ''}" type="button" data-period="${n}">${esc(n ? t('p_' + n) : t('p_all'))}</button>`).join('');
 
+  const candSeg = $('#cand-seg');
+  if (candSeg) candSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cp]');
+    if (!b) return;
+    S.candPos = Number(b.dataset.cp);
+    renderCandidates();
+  });
   const seg = $('#conceded-seg');
   seg.innerHTML = `<button class="seg-btn${S.match.mode === 'pos' ? ' is-on' : ''}" type="button" data-mode="pos">${esc(t('conceded_pos'))}</button>
     <button class="seg-btn${S.match.mode === 'loc' ? ' is-on' : ''}" type="button" data-mode="loc">${esc(t('conceded_loc'))}</button>`;
@@ -1582,6 +1650,13 @@ function bindMatchUI() {
     if (!b) return;
     S.match.period = Number(b.dataset.period);
     renderMatch();
+  });
+  const candSeg = $('#cand-seg');
+  if (candSeg) candSeg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cp]');
+    if (!b) return;
+    S.candPos = Number(b.dataset.cp);
+    renderCandidates();
   });
   const seg = $('#conceded-seg');
   if (seg) seg.addEventListener('click', (e) => {
