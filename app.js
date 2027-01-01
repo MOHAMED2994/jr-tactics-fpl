@@ -69,6 +69,17 @@ const I18N = {
     gw_fixtures: 'مواجهات الجولة',
     candidates: 'مرشحون للتألق',
     cand_all: 'الكل',
+    sec_target: 'استهدف هجومها',
+    sec_target_sub: 'أضعف دفاع في الجولة الجاية',
+    sec_avoid: 'ابتعد عن هجومها',
+    sec_avoid_sub: 'أقوى دفاع في الجولة الجاية',
+    sec_clean: 'الأقرب لشباك نظيفة',
+    sec_clean_sub: 'دفاع قوي ضد هجوم ضعيف',
+    reason_weak_def: 'دفاع الخصم ضعيف',
+    reason_solid_def: 'دفاع صلب',
+    reason_cs_chance: 'فرصة شباك نظيفة',
+    reason_weak_atk: 'هجوم الخصم ضعيف',
+    lbl_def_strength: 'قوة الدفاع',
     pos_gk_short: 'حارس',
     pos_def_short: 'دفاع',
     pos_mid_short: 'وسط',
@@ -97,7 +108,7 @@ const I18N = {
     xgi: 'xGI', xa: 'xA', g: 'أهداف', assists: 'أسيطر',
     ict: 'ICT', yellow: 'أصفر', red: 'أحمر',
     side_att: 'هجوم', side_def: 'دفاع', p_n: 'آخر {n} جولات',
-    fx_note: 'بيتحدث تلقائيًا بعد الجولة · الجولة {gw} الجاية · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
+    fx_note: 'بيتحدث تلقائيًا · الجولة {gw} · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
     conceded_title: 'استقبال الفرص', conceded_pos: 'حسب مركز اللاعب', conceded_loc: 'حسب مكان التسديدة',
     zone_left: 'شمال', zone_centre: 'وسط', zone_right: 'يمين',
     chance_word: 'فرصة', matches_n: '{n} مباريات',
@@ -171,6 +182,17 @@ const I18N = {
     gw_fixtures: 'Gameweek fixtures',
     candidates: 'Players to watch',
     cand_all: 'All',
+    sec_target: 'Target their defence',
+    sec_target_sub: 'weakest defences next',
+    sec_avoid: 'Stay away',
+    sec_avoid_sub: 'strongest defences next',
+    sec_clean: 'Closest to a clean sheet',
+    sec_clean_sub: 'good defence, weak attack to face',
+    reason_weak_def: 'Weak opponent defence',
+    reason_solid_def: 'Solid defence',
+    reason_cs_chance: 'Clean sheet chance',
+    reason_weak_atk: 'Weak opponent attack',
+    lbl_def_strength: 'Defence',
     pos_gk_short: 'GK',
     pos_def_short: 'DEF',
     pos_mid_short: 'MID',
@@ -199,7 +221,7 @@ const I18N = {
     xgi: 'xGI', xa: 'xA', g: 'Goals', assists: 'Assists',
     ict: 'ICT', yellow: 'Yellow', red: 'Red',
     side_att: 'Attack', side_def: 'Defence', p_n: 'Last {n} GWs',
-    fx_note: 'Refreshes after each gameweek · next up gameweek {gw} · {n} matches · includes the latest matches and the full attacking and defensive numbers.',
+    fx_note: 'Updates automatically · gameweek {gw} · {n} matches · includes the latest matches and the full attacking and defensive numbers.',
     conceded_title: 'Chances conceded', conceded_pos: 'By player position', conceded_loc: 'By shot location',
     zone_left: 'Left', zone_centre: 'Centre', zone_right: 'Right',
     chance_word: 'chances', matches_n: '{n} matches',
@@ -310,6 +332,10 @@ async function boot() {
       S.shotmap = (d && d.players) || null;
       renderPlayerTable();
     }).catch((e) => console.warn('shotmap', e));
+    getJSON('data/club-sections.json', 20000).then((d) => {
+      S.clubSections = d || null;
+      renderClubSections();
+    }).catch((e) => console.warn('club sections', e));
     getJSON('data/candidates.json', 20000).then((d) => {
       S.candidates = d || null;
       renderCandidates();
@@ -905,6 +931,37 @@ function renderClubs() {
   }).join('');
 }
 
+// --- the three club sections on the clubs tab ------------------------------
+function clubSecCard(r, kind) {
+  const tm = teamOf(r.id);
+  const reason = kind === 'target' ? t('reason_weak_def')
+    : kind === 'avoid' ? t('reason_solid_def')
+      : (r.oppAtk < 45 ? t('reason_weak_atk') : t('reason_cs_chance'));
+  const stats = kind === 'clean'
+    ? `<div><span>GA</span><b>${(Number(r.ga) || 0).toFixed(1)}</b></div><div><span>xGC</span><b>${(Number(r.xgc) || 0).toFixed(2)}</b></div>`
+    : `<div><span>xGC</span><b>${(Number(r.oppXgc) || 0).toFixed(2)}</b></div><div><span>${esc(t('lbl_def_strength'))}</span><b>${fmtN(r.oppDef)}</b></div>`;
+  return `<article class="csc">
+    <div class="csc-top">
+      <img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+      <b>${esc(r.short)}</b>
+    </div>
+    <span class="csc-opp">vs ${esc(r.opp)} (${esc(r.ha)})</span>
+    <span class="csc-reason">${esc(reason)}</span>
+    <div class="csc-stats">${stats}</div>
+  </article>`;
+}
+
+function renderClubSections() {
+  if (!S.clubSections) return;
+  const fill = (id, list, kind) => {
+    const el = $('#' + id);
+    if (el) el.innerHTML = (list || []).map((r) => clubSecCard(r, kind)).join('');
+  };
+  fill('sec-target', S.clubSections.target, 'target');
+  fill('sec-avoid', S.clubSections.avoid, 'avoid');
+  fill('sec-clean', S.clubSections.clean, 'clean');
+}
+
 /* ------------------------------------------------------------- my team */
 async function loadEntry(id) {
   const box = $('#entry-result');
@@ -1423,15 +1480,11 @@ function posGrid(fplId, agg, max) {
 // invented on the page; the card shows the same points, ownership and xGI the
 // players table shows.
 function renderCandidates() {
-  const strip = $('#cand-strip');
-  const seg = $('#cand-seg');
-  if (!strip || !seg || !S.candidates) return;
+  if (!S.candidates) return;
   if (S.candPos == null) S.candPos = 0;
   const CAND_POS = { 1: t('pos_gk_short'), 2: t('pos_def_short'), 3: t('pos_mid_short'), 4: t('pos_fwd_short') };
-  seg.innerHTML = [0, 1, 2, 3, 4].map((p) =>
-    `<button class="${S.candPos === p ? 'is-active' : ''}" type="button" data-cp="${p}">${esc(p ? CAND_POS[p] : t('cand_all'))}</button>`).join('');
   const list = S.candPos ? (S.candidates.byPos[String(S.candPos)] || []) : (S.candidates.all || []);
-  strip.innerHTML = list.map((r) => {
+  const cards = list.map((r) => {
     const tm = (S.teams || []).find((x) => x.id === r.t);
     const shirt = tm && tm.code
       ? `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${tm.code}-110.png`
@@ -1453,6 +1506,15 @@ function renderCandidates() {
       </div>
     </article>`;
   }).join('');
+  ['', '-clubs'].forEach((suffix) => {
+    const seg = $('#cand-seg' + suffix);
+    const strip = $('#cand-strip' + suffix);
+    if (seg) {
+      seg.innerHTML = [0, 1, 2, 3, 4].map((p) =>
+        `<button class="${S.candPos === p ? 'is-active' : ''}" type="button" data-cp="${p}">${esc(p ? CAND_POS[p] : t('cand_all'))}</button>`).join('');
+    }
+    if (strip) strip.innerHTML = cards;
+  });
 }
 
 function nextEventFixtures() {
@@ -1589,12 +1651,14 @@ function renderMatch() {
   const row = $('#period-row');
   row.innerHTML = MATCH_PERIODS.map((n) => `<button class="chip${S.match.period === n ? ' is-on' : ''}" type="button" data-period="${n}">${esc(n ? t('p_' + n) : t('p_all'))}</button>`).join('');
 
-  const candSeg = $('#cand-seg');
-  if (candSeg) candSeg.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cp]');
-    if (!b) return;
-    S.candPos = Number(b.dataset.cp);
-    renderCandidates();
+  ['#cand-seg', '#cand-seg-clubs'].forEach((sel) => {
+    const candSeg = $(sel);
+    if (candSeg) candSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cp]');
+      if (!b) return;
+      S.candPos = Number(b.dataset.cp);
+      renderCandidates();
+    });
   });
   const seg = $('#conceded-seg');
   seg.innerHTML = `<button class="seg-btn${S.match.mode === 'pos' ? ' is-on' : ''}" type="button" data-mode="pos">${esc(t('conceded_pos'))}</button>
@@ -1651,12 +1715,14 @@ function bindMatchUI() {
     S.match.period = Number(b.dataset.period);
     renderMatch();
   });
-  const candSeg = $('#cand-seg');
-  if (candSeg) candSeg.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cp]');
-    if (!b) return;
-    S.candPos = Number(b.dataset.cp);
-    renderCandidates();
+  ['#cand-seg', '#cand-seg-clubs'].forEach((sel) => {
+    const candSeg = $(sel);
+    if (candSeg) candSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cp]');
+      if (!b) return;
+      S.candPos = Number(b.dataset.cp);
+      renderCandidates();
+    });
   });
   const seg = $('#conceded-seg');
   if (seg) seg.addEventListener('click', (e) => {

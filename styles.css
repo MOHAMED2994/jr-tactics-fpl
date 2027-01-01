@@ -545,7 +545,8 @@ body.sheet-open{overflow:hidden}
 [data-theme="dark"] .st-lo{color:#e9e9f5}
 
 /* ---------- candidates to shine ---------- */
-.cand-seg{width:max-content;max-width:100%;margin:0 4px 12px;overflow-x:auto}
+.cand-seg{display:flex;width:100%;margin:0 0 12px;box-sizing:border-box}
+.cand-seg button{flex:1;text-align:center;padding:9px 4px;font-size:12.5px}
 .cand-seg::-webkit-scrollbar{display:none}
 .cand-strip{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
 .cand-strip::-webkit-scrollbar{display:none}
@@ -566,3 +567,21 @@ body.sheet-open{overflow:hidden}
 .cand-stats>div{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}
 .cand-stats span{font-size:11.5px;color:var(--fg-muted);font-weight:600}
 .cand-stats b{font-size:17.5px;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* ---------- the three club sections ---------- */
+.club-sec{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.club-sec::-webkit-scrollbar{display:none}
+.csc{
+  flex:0 0 auto;width:216px;scroll-snap-align:start;background:var(--bg-elevated);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow-border);padding:14px 14px 12px;
+  display:flex;flex-direction:column;gap:7px;
+}
+.csc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.csc-top img{width:28px;height:28px;object-fit:contain}
+.csc-top b{font-size:17px;font-weight:800;letter-spacing:.01em}
+.csc-opp{font-size:13px;color:var(--fg-muted);font-weight:600}
+.csc-reason{color:#1fb6e0;font-weight:800;font-size:13px}
+.csc-stats{display:flex;justify-content:space-between;gap:6px;margin-top:4px}
+.csc-stats>div{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1}
+.csc-stats span{font-size:11px;color:var(--fg-muted);font-weight:600}
+.csc-stats b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
