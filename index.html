@@ -4,45 +4,54 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>JRTACTICS — إحصائيات فانتازي الدوري الإنجليزي</title>
-<meta name="description" content="JRTACTICS — إحصائيات فانتازي الدوري الإنجليزي: اللاعبين، الأندية، وفريقك. Fantasy Premier League statistics, rebuilt on the official FPL API." />
-<meta name="theme-color" content="#07070f" />
+<meta name="description" content="JRTACTICS — إحصائيات فانتازي الدوري الإنجليزي: اللاعبين، الأندية، وفريقك. Fantasy Premier League statistics, built on the official FPL API." />
+<meta name="theme-color" content="#eef1f8" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="JRTACTICS" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <link rel="manifest" href="manifest.json" />
-<link rel="icon" href="icon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="icon.svg" />
+<link rel="icon" href="logo.png" />
+<link rel="apple-touch-icon" href="logo.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Tajawal:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
 <header class="topbar">
-  <div class="topbar-inner wrap">
+  <div class="wrap topbar-inner">
     <a class="brand" href="#players" id="brand">
-      <img class="brand-mark" src="icon.svg" alt="" width="36" height="36" />
-      <span class="brand-text">
-        <strong>JRTACTICS</strong>
-        <small data-i18n="tagline">إحصائيات فانتازي الدوري الإنجليزي</small>
-      </span>
+      <img class="brand-logo" src="logo.png" alt="JRTACTICS" width="42" height="42" />
+      <span class="wordmark">TACTICS</span>
     </a>
     <div class="topbar-actions">
-      <div class="deadline" id="deadline" hidden></div>
-      <button class="lang" id="lang-btn" type="button" aria-label="Change language"><span id="lang-label">EN</span></button>
+      <button class="icon-btn" id="lang-btn" type="button" aria-label="Change language">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/></svg>
+        <span id="lang-label">EN</span>
+      </button>
+      <button class="icon-btn" id="theme-btn" type="button" aria-label="Toggle theme">
+        <svg id="theme-ico" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+      </button>
     </div>
   </div>
-  <nav class="tabs wrap" id="tabs" aria-label="Sections">
-    <button class="tab is-active" data-tab="players" type="button"><span data-i18n="players">اللاعبين</span></button>
-    <button class="tab" data-tab="clubs" type="button"><span data-i18n="clubs">الأندية</span></button>
-    <button class="tab" data-tab="team" type="button"><span data-i18n="myteam">فريقي</span></button>
+  <nav class="tabs-pill wrap" id="tabs" aria-label="Sections">
+    <div class="pill">
+      <button class="tab is-active" data-tab="players" type="button"><span data-i18n="players">اللاعبين</span></button>
+      <button class="tab" data-tab="clubs" type="button"><span data-i18n="clubs">الأندية</span></button>
+      <button class="tab" data-tab="team" type="button"><span data-i18n="myteam">فريقي</span></button>
+    </div>
   </nav>
 </header>
 
 <main class="wrap">
 
   <section class="view is-active" id="view-players">
+    <div class="section-head">
+      <h2 data-i18n="gw_fixtures">مواجهات الجولة</h2>
+    </div>
+    <div class="fx-strip fx-strip-bleed" id="fx-strip-home"></div>
+    <p class="fx-note" id="fx-note"></p>
     <div class="stat-strip" id="stat-strip"></div>
 
     <div class="panel">
@@ -84,7 +93,8 @@
 
     <div class="section-head">
       <h2 data-i18n="fixtures_title">مباريات الأندية القادمة</h2>
-      <span class="muted" data-i18n="fixtures_sub">سهولة/صعوبة كل مباراة للفريق</span>
+      <button class="link" id="open-match" type="button" data-i18n="match_title">تحليل المباراة</button>
+      <span class="muted" data-i18n="fixtures_sub">سهولة المباراة: 1 أسهل — 5 أصعب</span>
     </div>
     <div class="clubs-grid" id="clubs-grid"></div>
     <div id="clubs-state" class="state" hidden></div>
@@ -98,9 +108,25 @@
         <button class="btn" type="submit" data-i18n="show">عرض</button>
       </form>
       <div class="quick" id="entry-quick"></div>
-      <p class="hint" data-i18n="entry_hint">رقم فريقك موجود في رابط صفحتك على موقع فانتازي (fantasy.premierleague.com/entry/<span>الرقم</span>/event/1).</p>
+      <p class="hint" data-i18n="entry_hint">رقم فريقك موجود في رابط صفحتك على موقع فانتازي.</p>
     </div>
     <div id="entry-result"></div>
+  </section>
+
+  <section class="view" id="view-match">
+    <div class="section-head">
+      <h2 data-i18n="match_title">تحليل المباراة</h2>
+      <button class="link" id="match-back" type="button" data-i18n="back">رجوع</button>
+    </div>
+    <div class="fx-strip" id="fx-strip"></div>
+    <div class="period-row" id="period-row"></div>
+    <div class="zones-pair" id="zones-pair"></div>
+    <div class="section-head">
+      <h2 data-i18n="conceded_title">استقبال الفرص</h2>
+    </div>
+    <div class="seg seg-wide" id="conceded-seg" role="group" aria-label="conceded mode"></div>
+    <div id="conceded-body"></div>
+    <p class="source-note" id="match-source"></p>
   </section>
 
 </main>
@@ -111,21 +137,6 @@
     <span class="muted" data-i18n="foot_note">البيانات من FPL API الرسمي، وبتتحدث كل 10 دقايق.</span>
   </div>
 </footer>
-
-<nav class="bottom-nav" id="bottom-nav" aria-label="Sections">
-  <button class="bn is-active" data-tab="players" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2.8 19.5c.6-3.3 3.1-5.2 6.2-5.2s5.6 1.9 6.2 5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16.2 6.2a3.1 3.1 0 0 1 0 6M18.4 19.5c-.3-2.1-1.1-3.6-2.4-4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-    <span data-i18n="players">اللاعبين</span>
-  </button>
-  <button class="bn" data-tab="clubs" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.6 21 7v10l-9 4.4L3 17V7l9-4.4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 7.4v9.2M7.4 9.4v6.8M16.6 9.4v6.8" stroke="currentColor" stroke-width="1.6"/></svg>
-    <span data-i18n="clubs">الأندية</span>
-  </button>
-  <button class="bn" data-tab="team" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21s-7.2-4.4-7.2-10A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.2 3c0 5.6-7.2 10-7.2 10Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
-    <span data-i18n="myteam">فريقي</span>
-  </button>
-</nav>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-backdrop" data-close="1"></div>

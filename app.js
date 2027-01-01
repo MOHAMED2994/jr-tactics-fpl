@@ -30,6 +30,9 @@ const S = {
   ready: false,
   entryLoaded: false,
   deadlineTimer: null,
+  matches: null,
+  matchTeams: {},
+  match: { h: null, a: null, period: 3, mode: 'pos' },
 };
 
 /* ------------------------------------------------------------------ i18n */
@@ -54,6 +57,16 @@ const I18N = {
     stat_deadline_sub: 'باقي {t}',
     table_title: 'جدول الدوري', table_sub: 'الترتيب والنقاط والفورم',
     fixtures_title: 'مباريات الأندية القادمة', fixtures_sub: 'سهولة المباراة: 1 أسهل — 5 أصعب',
+    match_title: 'تحليل المباراة', back: 'رجوع',
+    gw_fixtures: 'مواجهات الجولة',
+    fx_note: 'بيتحدث تلقائيًا بعد الجولة · الجولة {gw} الجاية · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
+    conceded_title: 'استقبال الفرص', conceded_pos: 'حسب مركز اللاعب', conceded_loc: 'حسب مكان التسديدة',
+    zone_left: 'شمال', zone_centre: 'وسط', zone_right: 'يمين',
+    chance_word: 'فرصة', matches_n: '{n} مباريات',
+    p_1: 'آخر جولة', p_2: 'آخر جولتين', p_3: 'آخر 3 جولات', p_5: 'آخر 5 جولات', p_all: 'كل الجولات',
+    xg_per_match: 'xG/مباراة', xg_total: 'إجمالي {v} ({n} مباريات)',
+    match_source: 'الفرص والمناطق: إحصائيات البريميرليج الرسمية (Opta). xG لكل لاعب: فانتازي البريميرليج. الفترة: {p}.',
+    conceded_note: 'نسبة كل مركز من إجمالي xG المستقبل',
     played: 'لعب', won: 'ف', drawn: 'ت', lost: 'خ', points: 'نقاط',
     team_ph: 'رقم الفريق (FPL ID)', show: 'عرض',
     entry_hint: 'رقم فريقك موجود في رابط صفحتك على موقع فانتازي.',
@@ -114,6 +127,16 @@ const I18N = {
     minutes: 'Minutes', selected_by: 'Owned by', price_now: 'Price',
     form_label: 'Form', total_pts: 'Total points', per_game: 'Per match',
     no_data: 'Data is still being generated. Try again in a moment.',
+    match_title: 'Match analysis', back: 'Back',
+    gw_fixtures: 'Gameweek fixtures',
+    fx_note: 'Refreshes after each gameweek · next up gameweek {gw} · {n} matches · includes the latest matches and the full attacking and defensive numbers.',
+    conceded_title: 'Chances conceded', conceded_pos: 'By player position', conceded_loc: 'By shot location',
+    zone_left: 'Left', zone_centre: 'Centre', zone_right: 'Right',
+    chance_word: 'chances', matches_n: '{n} matches',
+    p_1: 'Last GW', p_2: 'Last 2 GWs', p_3: 'Last 3 GWs', p_5: 'Last 5 GWs', p_all: 'All gameweeks',
+    xg_per_match: 'xG per match', xg_total: 'total {v} ({n} matches)',
+    match_source: 'Chances and zones: Premier League official stats (Opta). Per-player xG: Fantasy Premier League. Period: {p}.',
+    conceded_note: "Each position's share of the xG conceded",
     load: 'Load', error_retry: 'Retry',
   },
 };
@@ -175,11 +198,28 @@ async function getJSON(url, ms) {
 /* ----------------------------------------------------------------- boot */
 document.addEventListener('DOMContentLoaded', boot);
 
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#070714' : '#eef1f8');
+  const ico = $('#theme-ico');
+  if (ico) {
+    ico.innerHTML = theme === 'dark'
+      ? '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>'
+      : '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>';
+  }
+}
+
 async function boot() {
+  applyTheme(store.get('jr_theme') || 'light');
   applyLang();
   bindUI();
-  const hash = (location.hash || '').replace('#', '');
-  if (['players', 'clubs', 'team'].includes(hash)) setTab(hash);
+  const hashTab = () => {
+    const h = (location.hash || '').replace('#', '');
+    if (['players', 'clubs', 'team', 'match'].includes(h) && h !== S.tab) setTab(h, true);
+  };
+  hashTab();
+  window.addEventListener('hashchange', hashTab);
 
   try {
     const [meta, teams, players, fixtures] = await Promise.all([
@@ -188,6 +228,7 @@ async function boot() {
       getJSON('data/players.json'),
       getJSON('data/fixtures.json'),
     ]);
+    getJSON('data/matches.json', 15000).then((m) => { loadMatchData(m); if (S.tab === 'match') renderMatch(); }).catch((e) => console.warn('matches', e));
     S.meta = meta;
     S.teams = teams;
     S.players = players;
@@ -201,7 +242,10 @@ async function boot() {
     renderClubs();
     renderUpdated();
     startDeadline();
+    bindMatchUI();
+    renderMatchStrip();
     if (S.tab === 'team') ensureTeam();
+    if (S.tab === 'match') renderMatch();
   } catch (err) {
     console.error(err);
     showBootError();
@@ -239,14 +283,14 @@ function renderStats() {
   const top = S.players.slice().sort((a, b) => b.pts - a.pts)[0];
   const cards = [
     { k: t('stat_gw'), v: cur ? t('gw') + ' ' + cur.id : '—', s: cur ? (cur.finished ? '' : fmtDate(cur.deadline)) : '', accent: true },
-    { k: t('stat_deadline'), v: next ? fmtRel(next.deadline) : '—', s: next ? fmtDate(next.deadline) : '' },
+    { k: t('stat_deadline'), v: next ? fmtRel(next.deadline) : '—', s: next ? fmtDate(next.deadline) : '', id: 'stat-deadline' },
     { k: t('stat_players'), v: fmtN(S.players.length), s: m.season ? m.season : '' },
     { k: t('stat_top'), v: top ? fmtN(top.pts) : '—', s: top ? top.n + ' · ' + (S.teamMap[top.t] ? S.teamMap[top.t].short : '') : '' },
   ];
   $('#stat-strip').innerHTML = cards.map((c) => `
     <div class="stat${c.accent ? ' accent' : ''}">
       <span class="k">${esc(c.k)}</span>
-      <span class="v">${esc(c.v)}</span>
+      <span class="v"${c.id ? ` id="${c.id}"` : ''}>${esc(c.v)}</span>
       ${c.s ? `<span class="s">${esc(c.s)}</span>` : ''}
     </div>`).join('');
 }
@@ -255,10 +299,9 @@ function startDeadline() {
   if (S.deadlineTimer) clearInterval(S.deadlineTimer);
   const paint = () => {
     const next = ((S.meta && S.meta.events) || []).find((e) => e.is_next) || ((S.meta && S.meta.events) || []).find((e) => new Date(e.deadline) > new Date());
-    const box = $('#deadline');
-    if (!next || !box) { if (box) box.hidden = true; return; }
-    box.hidden = false;
-    box.innerHTML = `<span class="dot"></span><span>${esc(t('deadline'))}</span><b>${esc(fmtRel(next.deadline))}</b>`;
+    const el = $('#stat-deadline');
+    if (!next || !el) return;
+    el.textContent = fmtRel(next.deadline);
   };
   paint();
   S.deadlineTimer = setInterval(paint, 30000);
@@ -384,7 +427,7 @@ function renderClubs() {
   head.innerHTML = `<tr>
     <th style="text-align:start">#</th>
     <th style="text-align:start">${esc(t('clubs'))}</th>
-    <th>${esc(t('played'))}</th><th>${esc(t('won'))}</th><th>${esc(t('drawn'))}</th><th>${esc(t('lost'))}</th>
+    <th>${esc(t('played'))}</th><th class="hide-sm">${esc(t('won'))}</th><th class="hide-sm">${esc(t('drawn'))}</th><th class="hide-sm">${esc(t('lost'))}</th>
     <th>${esc(t('gd'))}</th><th>${esc(t('points'))}</th><th>${esc(t('form'))}</th>
   </tr>`;
   $('#cbody').innerHTML = S.teams.map((tm) => `
@@ -392,9 +435,9 @@ function renderClubs() {
       <td style="text-align:start"><span class="pos-badge">${tm.pos}</span></td>
       <td class="club-cell"><span class="club-in"><img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><span>${esc(tm.name)}</span></span></td>
       <td class="num dim">${tm.played}</td>
-      <td class="num dim">${tm.win}</td>
-      <td class="num dim">${tm.draw}</td>
-      <td class="num dim">${tm.loss}</td>
+      <td class="num dim hide-sm">${tm.win}</td>
+      <td class="num dim hide-sm">${tm.draw}</td>
+      <td class="num dim hide-sm">${tm.loss}</td>
       <td class="num dim"><span dir="ltr">${tm.gd > 0 ? '+' + tm.gd : tm.gd}</span></td>
       <td class="num"><b>${tm.pts}</b></td>
       <td><span class="form-dots">${(tm.form || '').split('').slice(-5).map((c) => `<i class="${c === 'W' ? 'w' : c === 'D' ? 'd' : 'l'}">${c}</i>`).join('')}</span></td>
@@ -640,13 +683,14 @@ function applyLang() {
   }
 }
 
-function setTab(tab) {
+function setTab(tab, fromHash) {
   S.tab = tab;
   $$('.view').forEach((v) => v.classList.toggle('is-active', v.id === 'view-' + tab));
   $$('[data-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
-  if (history.replaceState) history.replaceState(null, '', '#' + tab);
+  if (!fromHash && history.replaceState) history.replaceState(null, '', '#' + tab);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (tab === 'team') ensureTeam();
+  if (tab === 'match') renderMatch();
 }
 
 function ensureTeam() {
@@ -681,6 +725,13 @@ function bindUI() {
     S.lang = S.lang === 'ar' ? 'en' : 'ar';
     store.set('jr_lang', S.lang);
     applyLang();
+  });
+
+  const themeBtn = $('#theme-btn');
+  if (themeBtn) themeBtn.addEventListener('click', () => {
+    const next = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+    applyTheme(next);
+    store.set('jr_theme', next);
   });
 
   $$('[data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -759,4 +810,223 @@ function bindUI() {
   const watch = setInterval(() => {
     if (S.ready) { fill(); clearInterval(watch); }
   }, 300);
+}
+
+/* ------------------------------------------------------------- match page */
+/* Chances created come from the Premier League's own Opta team stats per
+   match: attempts from inside the box split left / centre / right, plus
+   attempts from outside the box. Per-player xG comes from the FPL API, which
+   attributes each row to a fixture, so conceded xG can be bucketed by the
+   position of the shooter. Neither feed publishes per-player shot counts per
+   match, so the page shows each position's share of the xG instead. */
+
+const BUCKETS = ['LW', 'CF', 'RW', 'CAM', 'CDM', 'CM', 'LB', 'CB', 'RB'];
+const BUCKET_ROWS = [['LW', 'CF', 'RW'], ['CAM', 'CDM', 'CM'], ['LB', 'CB', 'RB']];
+const MATCH_PERIODS = [1, 2, 3, 5, 0];
+
+function loadMatchData(d) {
+  S.matches = d;
+  const byTeam = {};
+  ((d && d.gameweeks) || []).forEach((g) => g.fixtures.forEach((f) => {
+    [['home', f.home], ['away', f.away]].forEach(([side, team]) => {
+      if (team.fpl == null) return;
+      (byTeam[team.fpl] = byTeam[team.fpl] || []).push({ f, side });
+    });
+  }));
+  Object.keys(byTeam).forEach((k) => byTeam[k].sort((a, b) => (a.f.kickoff < b.f.kickoff ? -1 : 1)));
+  S.matchTeams = byTeam;
+}
+
+function windowOf(fplId, n, beforeIso) {
+  const list = (S.matchTeams[fplId] || []).filter((x) => !beforeIso || x.f.kickoff < beforeIso);
+  return n ? list.slice(-n) : list;
+}
+
+function aggCreated(fplId, n, beforeIso) {
+  const out = { left: 0, centre: 0, right: 0, chances: 0, matches: 0 };
+  windowOf(fplId, n, beforeIso).forEach(({ f, side }) => {
+    const z = f.zones && f.zones[side];
+    if (!z) return;
+    out.left += z.left; out.centre += z.centre; out.right += z.right;
+    out.chances += z.chances; out.matches += 1;
+  });
+  return out;
+}
+
+function aggConcededLoc(fplId, n, beforeIso) {
+  const out = { left: 0, centre: 0, right: 0, chances: 0, matches: 0 };
+  windowOf(fplId, n, beforeIso).forEach(({ f, side }) => {
+    const z = f.zones && f.zones[side === 'home' ? 'away' : 'home'];
+    if (!z) return;
+    out.left += z.left; out.centre += z.centre; out.right += z.right;
+    out.chances += z.chances; out.matches += 1;
+  });
+  return out;
+}
+
+function aggConcededPos(fplId, n, beforeIso) {
+  const out = { total: 0, chances: 0, matches: 0, buckets: {} };
+  BUCKETS.forEach((b) => (out.buckets[b] = 0));
+  windowOf(fplId, n, beforeIso).forEach(({ f, side }) => {
+    const c = f.conceded && f.conceded[side];
+    const z = f.zones && f.zones[side === 'home' ? 'away' : 'home'];
+    if (!c) return;
+    BUCKETS.forEach((b) => (out.buckets[b] += (c[b] && c[b].xg) || 0));
+    out.total += c.total_xg || 0;
+    out.chances += z ? z.chances : 0;
+    out.matches += 1;
+  });
+  return out;
+}
+
+function teamOf(fplId) {
+  return S.teamMap[fplId] || { name: '?', short: '?', code: null };
+}
+
+function zonePanel(fplId, agg, label) {
+  const tm = teamOf(fplId);
+  const tot = agg.left + agg.centre + agg.right;
+  const pct = (v) => (tot ? Math.round((v / tot) * 100) : 0);
+  const cells = [['left', t('zone_left')], ['centre', t('zone_centre')], ['right', t('zone_right')]];
+  return `<article class="panel zone-panel">
+    <header class="zone-head">
+      <img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+      <b>${esc(tm.short || tm.name)}</b>
+    </header>
+    <div class="pitch" dir="ltr">
+      ${cells.map(([k]) => {
+        const p = pct(agg[k]);
+        return `<div class="pz" style="--a:${(0.16 + 0.78 * (p / 100)).toFixed(3)}">
+          <span class="pz-l">${esc(t('zone_' + k))}</span>
+          <span class="pz-pct">${p}%</span>
+          <span class="pz-n">${fmtN(agg[k])} ${esc(t('chance_word'))}</span>
+        </div>`;
+      }).join('')}
+    </div>
+    <p class="zone-foot">${esc(t('matches_n', { n: fmtN(agg.matches) }))}</p>
+  </article>`;
+}
+
+function posGrid(fplId, agg, max) {
+  const tm = teamOf(fplId);
+  const share = (b) => (agg.total > 0 ? (agg.buckets[b] / agg.total) * 100 : 0);
+  const cell = (b) => {
+    const xg = agg.buckets[b];
+    const sh = share(b);
+    if (!(xg > 0)) {
+      return `<div class="pc pc-empty"><span class="pc-b">${b}</span><span class="pc-xg">—</span><span class="pc-sh"></span></div>`;
+    }
+    const ratio = max > 0 ? Math.min(1, xg / max) : 0;
+    const hue = 140 - 140 * ratio;
+    const light = 66 - 26 * ratio;
+    const ink = ratio > 0.5 ? '#fff' : '#12121c';
+    return `<div class="pc" style="background:hsl(${hue.toFixed(0)},58%,${light.toFixed(0)}%);color:${ink}">
+      <span class="pc-b">${b}</span>
+      <span class="pc-xg">${fmt2(xg)}</span>
+      <span class="pc-sh">${Math.round(sh)}%</span>
+    </div>`;
+  };
+  const perMatch = agg.matches ? agg.total / agg.matches : 0;
+  return `<article class="panel pos-panel">
+    <header class="zone-head">
+      <img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
+      <b>${esc(tm.short || tm.name)}</b>
+    </header>
+    <div class="pos-grid" dir="ltr">${BUCKET_ROWS.map((row) => row.map(cell).join('')).join('')}</div>
+    <p class="pos-sum">${fmt2(perMatch)} ${esc(t('xg_per_match'))} · ${esc(t('xg_total', { v: fmt2(agg.total), n: fmtN(agg.matches) }))} · ${fmtN(agg.chances)} ${esc(t('chance_word'))}</p>
+  </article>`;
+}
+
+function nextEventFixtures() {
+  if (!S.fixtures.length) return [];
+  const ev = S.fixtures.reduce((m, f) => (m == null || f.e < m ? f.e : m), null);
+  return S.fixtures.filter((f) => f.e === ev);
+}
+
+function renderMatchStrip() {
+  const strips = [$('#fx-strip'), $('#fx-strip-home')].filter(Boolean);
+  const list = nextEventFixtures();
+  if (!list.length) { strips.forEach((el) => (el.innerHTML = '')); return; }
+  const { h, a } = S.match;
+  const html = list.map((f) => {
+    const ht = teamOf(f.h); const at = teamOf(f.a);
+    const on = h === f.h && a === f.a;
+    return `<button class="fx-card${on ? ' is-on' : ''}" type="button" data-h="${f.h}" data-a="${f.a}">
+      <span class="fx-team"><img src="${BADGE(ht.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>${esc(ht.short || ht.name)}</b></span>
+      <span class="fx-vs">vs</span>
+      <span class="fx-team"><img src="${BADGE(at.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>${esc(at.short || at.name)}</b></span>
+      <span class="fx-ko">${esc(fmtDate(f.ko, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</span>
+    </button>`;
+  }).join('');
+  strips.forEach((el) => (el.innerHTML = html));
+
+  const note = $('#fx-note');
+  if (note) {
+    const gw = list.length ? list[0].e : null;
+    note.textContent = t('fx_note', { gw: gw == null ? '—' : gw, n: fmtN(list.length) });
+  }
+}
+
+function renderMatch() {
+  if (!S.matches || !S.ready) return;
+  const strip = nextEventFixtures();
+  if ((S.match.h == null || S.match.a == null) && strip.length) {
+    S.match.h = strip[0].h; S.match.a = strip[0].a;
+  }
+  renderMatchStrip();
+
+  const row = $('#period-row');
+  row.innerHTML = MATCH_PERIODS.map((n) => `<button class="chip${S.match.period === n ? ' is-on' : ''}" type="button" data-period="${n}">${esc(n ? t('p_' + n) : t('p_all'))}</button>`).join('');
+
+  const seg = $('#conceded-seg');
+  seg.innerHTML = `<button class="seg-btn${S.match.mode === 'pos' ? ' is-on' : ''}" type="button" data-mode="pos">${esc(t('conceded_pos'))}</button>
+    <button class="seg-btn${S.match.mode === 'loc' ? ' is-on' : ''}" type="button" data-mode="loc">${esc(t('conceded_loc'))}</button>`;
+
+  const h = S.match.h; const a = S.match.a;
+  if (h == null || a == null) return;
+  const n = S.match.period;
+  const pair = S.fixtures.find((f) => f.h === h && f.a === a) || S.fixtures.find((f) => f.h === a && f.a === h);
+  const before = pair ? pair.ko : null;
+
+  $('#zones-pair').innerHTML = zonePanel(h, aggCreated(h, n, before)) + zonePanel(a, aggCreated(a, n, before));
+
+  const body = $('#conceded-body');
+  if (S.match.mode === 'pos') {
+    const ph = aggConcededPos(h, n, before);
+    const pa = aggConcededPos(a, n, before);
+    const max = Math.max(...BUCKETS.map((b) => Math.max(ph.buckets[b], pa.buckets[b])), 0.0001);
+    body.innerHTML = `<div class="pos-pair">${posGrid(h, ph, max)}${posGrid(a, pa, max)}</div>`;
+  } else {
+    body.innerHTML = `<div class="zones-pair">${zonePanel(h, aggConcededLoc(h, n, before))}${zonePanel(a, aggConcededLoc(a, n, before))}</div>`;
+  }
+
+  $('#match-source').textContent = t('match_source', { p: n ? t('p_' + n) : t('p_all') });
+}
+
+function bindMatchUI() {
+  [$('#fx-strip'), $('#fx-strip-home')].filter(Boolean).forEach((strip) => strip.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-h]');
+    if (!b) return;
+    S.match.h = Number(b.dataset.h); S.match.a = Number(b.dataset.a);
+    setTab('match');
+    renderMatch();
+  }));
+  const row = $('#period-row');
+  if (row) row.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-period]');
+    if (!b) return;
+    S.match.period = Number(b.dataset.period);
+    renderMatch();
+  });
+  const seg = $('#conceded-seg');
+  if (seg) seg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (!b) return;
+    S.match.mode = b.dataset.mode;
+    renderMatch();
+  });
+  const back = $('#match-back');
+  if (back) back.addEventListener('click', () => setTab('clubs'));
+  const open = $('#open-match');
+  if (open) open.addEventListener('click', () => setTab('match'));
 }
