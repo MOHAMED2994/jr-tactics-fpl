@@ -476,10 +476,10 @@
     const gap = avg != null ? shown - avg : null;
     const tmplGap = tmpl != null ? rows.filter((r) => r.pos <= 11).reduce((s, r) => s + r.pts, 0) - tmpl : null;
 
-    const hisRows = (TS.table && TS.table.rows || []).filter((r) => {
-      if (!TS.table || !TS.table.his) return false;
-      return Math.abs(r.rank - TS.table.his.rank) <= 25;
-    });
+    // the page we read is the one his rank sat on a moment ago; take every row
+    // within 40 places of the rank the entry endpoint just gave us
+    const liveRank = (TS.entry.summary && TS.entry.summary.overall_rank) || null;
+    const hisRows = ((TS.table && TS.table.rows) || []).filter((r) => liveRank != null && Math.abs(r.rank - liveRank) <= 40);
     const around = hisRows.length ? hisRows.reduce((s, r) => s + (r.event_total || 0), 0) / hisRows.length : null;
     const deficit = around != null ? around - shown : null;
 
