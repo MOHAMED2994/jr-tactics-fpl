@@ -102,7 +102,7 @@ const I18N = {
     all_positions: 'كل المراكز',
     vs: 'ضد', no_fixture: 'مفيش مباراة قادمة', gw_curve: 'منحنى الجولات', attack: 'هجوم', defence: 'دفاع',
     box_shots: 'تسديدات الصندوق', box_touches: 'لمسات الصندوق',
-    bc_total: 'فرص كبيرة', bc_created: 'صناعة كبيرة', bc_missed: 'فرص مهدرة', season_tag: '(موسم)',
+    bc_total: 'فرص كبيرة', bc_created: 'صناعة كبيرة', bc_missed: 'فرص مهدرة', season_tag: '(موسم)', card_chances: 'فرص مصنوعة',
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
@@ -224,7 +224,7 @@ const I18N = {
     all_positions: 'All positions',
     vs: 'vs', no_fixture: 'No fixture', gw_curve: 'Gameweek curve', attack: 'Attack', defence: 'Defence',
     box_shots: 'Box shots', box_touches: 'Box touches',
-    bc_total: 'Big chances', bc_created: 'Big chances created', bc_missed: 'Big chances missed', season_tag: '(season)',
+    bc_total: 'Big chances', bc_created: 'Big chances created', bc_missed: 'Big chances missed', season_tag: '(season)', card_chances: 'Chances made',
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
@@ -1427,24 +1427,26 @@ function openPlayer(id) {
   const nextLine = next
     ? `${esc(t('vs'))} ${esc(S.teamMap[next.opp] ? S.teamMap[next.opp].short : '?')} (${next.home ? 'H' : 'A'}) · ${esc(fmtDate(next.ko, { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}`
     : esc(t('no_fixture'));
+  // tile order follows his reference card exactly, right to left
   const att = [
     [t('pts'), n(season.tot.pts, 1)], [t('minutes'), nBig(season.tot.min)],
     [t('goals'), n(season.tot.g, 1)], ['xG', n(season.tot.xg, 2)],
     [t('shots'), n(season.tot.sh, 1)], ['xGI', n(season.tot.xgi, 2)],
     [t('sot'), n(season.tot.sot, 1)], [t('box_shots'), n(season.tot.ibox, 1)],
-    ['xA', n(season.tot.xa, 2)], [t('chances_created'), n(season.tot.ch, 1)],
-    [t('box_touches'), n(season.tot.tb, 1)],
+    [t('assists'), n(season.tot.a, 1)], ['xA', n(season.tot.xa, 2)],
   ];
   // the only season-only numbers on the site: the Premier League's ranked feed
   // publishes big chances per player for the season, and FotMob has no per-match
   // player split, so these three are labelled as season figures
   const bc = (S.bigChances && S.bigChances[p.id]) || null;
+  const tag = ' ' + t('season_tag');
+  if (bc && bc.bcs != null && bc.bcm != null) att.push([t('bc_total') + tag, n(bc.bcs + bc.bcm, 1)]);
+  att.push([t('card_chances'), n(season.tot.ch, 1)]);
   if (bc) {
-    const tag = ' ' + t('season_tag');
-    if (bc.bcs != null && bc.bcm != null) att.push([t('bc_total') + tag, n(bc.bcs + bc.bcm, 1)]);
     att.push([t('bc_created') + tag, n(bc.bcc, 1)]);
     att.push([t('bc_missed') + tag, n(bc.bcm, 1)]);
   }
+  att.push([t('box_touches'), n(season.tot.tb, 1)]);
   const def = [
     [t('def_contrib'), n(season.tot.dc, 1)], [t('saves'), n(season.tot.sv, 1)],
     [t('cs'), n(season.tot.cs, 1)], [t('gc'), n(season.tot.gc, 1)],
