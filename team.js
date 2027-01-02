@@ -30,7 +30,7 @@
       b1: 'نقاط الجولة', b2: 'المجموع', b3: 'ترتيب عام لحظي',
       b4: 'مقابل الأفريج', b5: 'مقابل التمبلت', b6: 'الوضع',
       c_proj_end: 'متوقع نهاية الجولة', c_top_gw: 'أعلى الجولة',
-      c_proj_rank: 'المتوقع آخر الجولة', c_avg: 'أفريج الجولة',
+      c_proj_rank: 'المتوقع آخر الجولة', c_no_proj: 'الجدول مضغوط — مفيش توقع موثوق', c_avg: 'أفريج الجولة',
       c_tmpl: 'متوسط التمبلت', c_edge: 'على الحافة', c_over: 'فوق الرانك',
       c_need: 'ناقص لثبات الرانك',
       n1: 'نقاط لاعيبتك لحد دلوقتي، والدكة بصفر. المتوقع بيجمع متوسط نقاط اللي لسه هيلعب من فريقك.',
@@ -68,7 +68,7 @@
       b1: 'GW points', b2: 'Total', b3: 'Live overall rank',
       b4: 'vs average', b5: 'vs template', b6: 'Position',
       c_proj_end: 'Projected end of GW', c_top_gw: 'Top score this GW',
-      c_proj_rank: 'Projected final rank', c_avg: 'GW average',
+      c_proj_rank: 'Projected final rank', c_no_proj: 'table too tight to project', c_avg: 'GW average',
       c_tmpl: 'Template average', c_edge: 'on the edge', c_over: 'above your rank',
       c_need: 'short to hold your rank',
       n1: 'Your players so far, bench counts zero. The projection adds each player still to play at his average.',
@@ -427,7 +427,7 @@
         <button class="tm-btn" type="button" data-tm="refresh">↻ ${esc(tt('refresh'))}</button>
         <span class="tm-now">${esc(tt('now'))} ${esc(hhmm(Date.now()))}</span>
       </div>
-      <div class="tm-src">${esc(TS.liveAt ? tt('live_src', { t: hhmmss(TS.liveAt) }) : tt('base_src', { t: (APP() && S.meta && S.meta.generated_at) ? hhmm(new Date(S.meta.generated_at)) : '—' }))}${TS.liveErr ? ' · ' + esc(tt('stale_live', { t: hhmmss(TS.liveAt) })) : ''}</div>
+      <div class="tm-src">${esc(TS.liveAt ? tt('live_src', { t: hhmmss(TS.liveAt) }) : tt('base_src', { t: (APP() && S.meta && S.meta.generated_at) ? hhmm(new Date(S.meta.generated_at)) : '—' }))}${TS.liveErr && TS.liveAt ? ' · ' + esc(tt('stale_live', { t: hhmmss(TS.liveAt) })) : ''}</div>
     </div>`;
   }
 
@@ -472,7 +472,11 @@
     const perMatch = done.length ? done.reduce((s, e) => s + e.avg, 0) / done.length / 10 : null;
     const pace = perMatch != null ? perMatch * leftFx : null;
     const projTotal = total + expectedLeft(rows);
-    const projRank = pace != null && TS.table ? rankAt(projTotal - pace) : null;
+    let projRank = pace != null && TS.table ? rankAt(projTotal - pace) : null;
+    if (projRank != null && rank) {
+      const ratio = projRank / rank;
+      if (ratio > 4 || ratio < 0.25) projRank = null; // the table is too compressed to project through
+    }
 
     const gap = avg != null ? shown - avg : null;
     const tmplGap = tmpl != null ? rows.filter((r) => r.pos <= 11).reduce((s, r) => s + r.pts, 0) - tmpl : null;
@@ -502,7 +506,7 @@
     return `<div class="tm-grid">
       ${statBox(tt('b1'), nf(shown) + (shown > 0 ? '+' : ''), `${esc(tt('c_proj_end'))} ${nf(projEnd)}`, tt('n1'))}
       ${statBox(tt('b2'), nf(total), `${esc(tt('c_top_gw'))} ${topGw == null ? '—' : nf(topGw)}`, tt('n2'))}
-      ${statBox(tt('b3'), rk(rank) + arrow(rank, lastRank), `${esc(tt('c_proj_rank'))} ${projRank == null ? '—' : nf(projRank)}`, tt('n3'))}
+      ${statBox(tt('b3'), rk(rank) + arrow(rank, lastRank), projRank == null ? esc(tt('c_no_proj')) : `${esc(tt('c_proj_rank'))} ${nf(projRank)}`, tt('n3'))}
       ${statBox(tt('b4'), gap == null ? '—' : signed(gap), `${esc(tt('c_avg'))} ${avg == null ? '—' : avg.toFixed(1)}`, tt('n4', { n: nf(TS.table ? TS.table.n : 0) }))}
       ${statBox(tt('b5'), tmplGap == null ? '—' : signed(tmplGap), `${esc(tt('c_tmpl'))} ${tmpl == null ? '—' : nf(tmpl)}`, tt('n5'))}
       ${statBox(tt('b6'), around == null ? '—' : nf(Math.round(around)), deficit == null ? '—' : `${esc(deficit > 0 ? tt('c_need') : tt('c_over'))} ${nf(Math.abs(Math.round(deficit)))}`, tt('n6'))}
