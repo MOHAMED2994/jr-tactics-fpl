@@ -82,7 +82,7 @@ for (const [fmId, list] of Object.entries(shots.matches || {})) {
   if (fx == null) { missing += 1; continue; }
   joined += 1;
   const byTeam = new Map();
-  for (const [fmTeam, , situation, eventType] of list) {
+  for (const [fmTeam, situation, eventType] of list) {
     const t = teamIdOf.get(key(fmTeams[fmTeam] || ''));
     if (t == null) continue;
     const cur = byTeam.get(t) || { sp: 0, pen: 0 };

@@ -1369,16 +1369,22 @@ function playerSeason(p) {
 
 /* Two lines on one chart, one scale each: points on the left, xGI on the right. */
 function gwChart(byGw) {
-  const gws = [...byGw.keys()].sort((a, b) => a - b);
-  if (!gws.length) return '';
+  const played = [...byGw.keys()].sort((a, b) => a - b);
+  if (!played.length) return '';
+  // the axis runs to the newest gameweek that has actually kicked off
+  const fixtureGw = (S.fixtures || []).reduce((m, f) => ((f.st || f.fi) ? Math.max(m, f.e || 0) : m), 0);
+  const last = Math.max(histMaxGw(), fixtureGw, played[played.length - 1]);
+  const gws = [];
+  for (let g = 1; g <= last; g += 1) gws.push(g);
+  const at = (g) => byGw.get(g) || { pts: 0, xgi: 0, min: 0 };
   const W = 340; const H = 170; const padL = 26; const padR = 30; const padT = 12; const padB = 22;
-  const maxPts = Math.max(4, Math.ceil(Math.max(...gws.map((g) => byGw.get(g).pts)) / 2) * 2);
-  const maxXgi = Math.max(0.5, Math.ceil(Math.max(...gws.map((g) => byGw.get(g).xgi)) * 10) / 10);
+  const maxPts = Math.max(4, Math.ceil(Math.max(...gws.map((g) => at(g).pts)) / 2) * 2);
+  const maxXgi = Math.max(0.5, Math.ceil(Math.max(...gws.map((g) => at(g).xgi)) * 10) / 10);
   const x = (i) => padL + (i * (W - padL - padR)) / Math.max(1, gws.length - 1);
   const yP = (v) => padT + (1 - v / maxPts) * (H - padT - padB);
   const yX = (v) => padT + (1 - v / maxXgi) * (H - padT - padB);
   const path = (get, y) => {
-    const pts = gws.map((g, i) => [x(i), y(get(byGw.get(g)))]);
+    const pts = gws.map((g, i) => [x(i), y(get(at(g)))]);
     if (pts.length < 3) return pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
     let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
     for (let i = 0; i < pts.length - 1; i += 1) {
@@ -1396,7 +1402,7 @@ function gwChart(byGw) {
       <text x="${padL - 6}" y="${yP(v) + 3}" class="gwc-ax gwc-ax-l">${v}</text>
       <text x="${W - padR + 6}" y="${yP(v) + 3}" class="gwc-ax gwc-ax-r">${yv}</text>`;
   }).join('');
-  const labels = gws.map((g, i) => (gws.length <= 10 || i % 2 === 0 || i === gws.length - 1
+  const labels = gws.map((g, i) => (gws.length <= 10 || (g - 1) % 2 === 0 || i === gws.length - 1
     ? `<text x="${x(i)}" y="${H - 6}" class="gwc-ax gwc-ax-x">${g}</text>` : '')).join('');
   return `<div class="shp-chart"><svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" role="img">
     ${ticks}
@@ -1413,12 +1419,13 @@ function openPlayer(id) {
   const tm = S.teamMap[p.t] || {};
   const season = playerSeason(p);
   const n = (v, d = 0) => (v == null ? '—' : Number(v).toFixed(d));
+  const nBig = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US'));
   const next = nextFixtures(p.t, 1)[0];
   const nextLine = next
     ? `${esc(t('vs'))} ${esc(S.teamMap[next.opp] ? S.teamMap[next.opp].short : '?')} (${next.home ? 'H' : 'A'}) · ${esc(fmtDate(next.ko, { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}`
     : esc(t('no_fixture'));
   const att = [
-    [t('pts'), n(season.tot.pts, 1)], [t('minutes'), n(season.tot.min)],
+    [t('pts'), n(season.tot.pts, 1)], [t('minutes'), nBig(season.tot.min)],
     [t('goals'), n(season.tot.g, 1)], ['xG', n(season.tot.xg, 2)],
     [t('shots'), n(season.tot.sh, 1)], ['xGI', n(season.tot.xgi, 2)],
     [t('sot'), n(season.tot.sot, 1)], [t('box_shots'), n(season.tot.ibox, 1)],
