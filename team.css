@@ -61,10 +61,14 @@
 }
 .tm-pitch{
   position:relative;border-radius:16px;padding:40px 6px 20px;overflow:hidden;margin-inline:-4px;
-  background:repeating-linear-gradient(180deg,#44d46a 0 36px,#31b857 36px 72px);
+  background:repeating-linear-gradient(180deg,#4ee07a 0 36px,#37c862 36px 72px);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.22), 0 6px 18px rgba(15,108,55,.18);
 }
-.tm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tm-sheen{
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.06) 26%,rgba(255,255,255,0) 55%,rgba(0,0,0,.10) 100%);
+}
+.tm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .tm-lines rect,.tm-lines line,.tm-lines circle{
   fill:none;stroke:rgba(255,255,255,.5);stroke-width:.7;vector-effect:non-scaling-stroke;
 }
@@ -85,28 +89,35 @@
 .tpc-rows{position:relative;z-index:2;display:flex;flex-direction:column;gap:12px}
 .tpc-row{display:flex;justify-content:center;align-items:flex-start;gap:6px}
 .tpc{
-  position:relative;width:76px;border-radius:12px;padding:6px 4px;
+  position:relative;width:76px;border-radius:12px;padding:16px 4px 13px;
   background:rgba(8,16,10,.78);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);
   display:flex;flex-direction:column;align-items:center;gap:1px;color:#f4fff6;
   min-height:99px;
 }
-.tpc-b{display:flex;gap:2px;align-items:center;justify-content:space-between;width:100%;min-height:12px;margin-bottom:1px;flex-wrap:nowrap;padding:0 1px}
-.tb{
-  font-size:8.5px;font-weight:800;font-style:normal;line-height:1;height:12px;min-width:12px;
-  display:inline-flex;align-items:center;justify-content:center;border-radius:3px;padding:0 2px;
+.tc-tier{position:absolute;top:3px;right:3px;width:13px;height:13px;object-fit:contain;z-index:2}
+.tc-card{position:absolute;top:4px;left:4px;width:8px;height:11px;border-radius:2px;z-index:2}
+.tc-card.yc{background:#f5c14a}
+.tc-card.rc{background:#e11d48}
+.tc-assist{
+  position:absolute;bottom:3px;left:3px;z-index:2;font-style:normal;font-size:8.5px;font-weight:800;
+  background:rgba(255,255,255,.94);color:#12121c;border-radius:3px;padding:1px 3px;line-height:1;
 }
-.tb-c{background:#ff2ee6;color:#fff;border-radius:50%}
-.tb-v{background:#8b5cf6;color:#fff;border-radius:50%}
-.tb-ball{background:transparent;font-size:10px;padding:0}
-.tb-as{background:rgba(255,255,255,.92);color:#12121c;font-size:9px;border-radius:3px;padding:0 3px}
-.tb-yc{background:#f5c14a;width:8px;min-width:8px;height:11px;padding:0}
-.tb-rc{background:#e11d48;width:8px;min-width:8px;height:11px;padding:0}
-.tb-tier{width:12px;height:12px;display:inline-block;flex:0 0 auto;object-fit:contain;padding:0}
-.tpc-shirt{width:34px;height:34px;object-fit:contain}
-.tpc-n{font-size:10px;font-weight:600;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tc-goal{position:absolute;bottom:3px;right:3px;width:12px;height:12px;object-fit:contain;z-index:2}
+.tc-bench{
+  position:absolute;top:3px;left:3px;z-index:2;font-style:normal;font-size:8.5px;font-weight:800;
+  background:rgba(255,255,255,.9);color:#12121c;border-radius:999px;padding:1px 4px;line-height:1.2;
+}
+.tpc-cap{
+  font-style:normal;font-size:8px;font-weight:800;margin-inline-start:2px;padding:0 3px;border-radius:3px;
+  vertical-align:middle;
+}
+.tpc-cap.c{background:#ff2ee6;color:#fff}
+.tpc-cap.v{background:#8b5cf6;color:#fff}
+.tpc-shirt{width:32px;height:32px;object-fit:contain}
+.tpc-n{font-size:10px;font-weight:600;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:flex;align-items:center;justify-content:center;gap:1px}
 .tpc-p{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;display:inline-flex;align-items:baseline;gap:1px}
 .tpc-p i{font-style:normal;font-size:9px;font-weight:700;opacity:.85}
-.tpc-f{font-size:8.5px;color:rgba(244,255,246,.68);white-space:nowrap}
+.tpc-f{font-size:8px;color:rgba(244,255,246,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .tpc-benchrow{display:flex;gap:6px;justify-content:center;margin-top:10px;padding:10px 6px;border-radius:14px;background:var(--bg-elevated);box-shadow:var(--shadow-border)}
 .tpc-bench{background:#2b3040}
 
