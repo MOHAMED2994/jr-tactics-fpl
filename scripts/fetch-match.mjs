@@ -197,6 +197,20 @@ async function main() {
       || null;
   };
 
+  // A match FPL has not published history for yet still needs its per-position
+  // split. data/fotmob-extra.json carries the shot map for those matches, so the
+  // xG by player is taken from there instead of reading as zero.
+  let fmExtra = { matches: {} };
+  try { fmExtra = JSON.parse(await readFile('data/fotmob-extra.json', 'utf8')); } catch { /* none */ }
+  const extraFor = (homeName, awayName) => {
+    const pair = [String(homeName || '').toLowerCase(), String(awayName || '').toLowerCase()].sort().join('|');
+    for (const m of Object.values(fmExtra.matches || {})) {
+      const clubs = (m.clubs || []).map((c) => String(c).toLowerCase()).sort().join('|');
+      if (clubs && clubs === pair) return m;
+    }
+    return null;
+  };
+
   const cache = await loadCache();
   let stats_matched = 0;
   let stats_players = 0;
@@ -255,6 +269,18 @@ async function main() {
     const awayFpl = fplTeamId(away.team);
     const fplFixture = matchFplFixture(fplFx, { gw, homeFpl, awayFpl, kickoffMs: f.kickoff.millis });
 
+    const extra = extraFor(home.team.name, away.team.name);
+    const extraXg = new Map();
+    const extraShots = new Map();
+    if (extra) {
+      for (const rec of Object.values(extra.perPlayerShots || {})) {
+        const k = String(rec.name || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!k) continue;
+        extraXg.set(k, (extraXg.get(k) || 0) + (Number(rec.xg) || 0));
+        extraShots.set(k, (extraShots.get(k) || 0) + (Number(rec.shots) || 0));
+      }
+    }
+
     const players = { home: [], away: [] };
     const sides = [['home', home.team.id, home.team.name, homeFpl], ['away', away.team.id, away.team.name, awayFpl]];
     for (const [side, plTeamId, plName, fplId] of sides) {
@@ -273,7 +299,9 @@ async function main() {
           xg = hist[fplFixture.id] || 0;
         }
         if (played(fplFixture, el)) { stats_players += 1; if (el) stats_matched += 1; }
-        const shotsFor = el && matchShots[f.id] ? (matchShots[f.id][el.id] || 0) : null;
+        const nk = display.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (extra && !xg && extraXg.has(nk)) xg = extraXg.get(nk);
+        const shotsFor = el && matchShots[f.id] ? (matchShots[f.id][el.id] || 0) : (extraShots.get(nk) ?? null);
         players[side].push({ name: display, bucket, xg: Math.round(xg * 100) / 100, minutes, shots: shotsFor });
       }
     }

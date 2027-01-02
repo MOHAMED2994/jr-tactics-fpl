@@ -67,6 +67,7 @@ const I18N = {
     stat_deadline_sub: 'باقي {t}',
     table_title: 'جدول الدوري', table_sub: 'الترتيب والنقاط والفورم',
     fixtures_title: 'مباريات الأندية القادمة', fixtures_sub: 'سهولة المباراة: 1 أسهل — 5 أصعب',
+    fdr_legend: 'صعوبة المباراة', fdr_legend_note: '1 أسهل — 5 أصعب',
     match_title: 'تحليل المباراة', back: 'رجوع',
     gw_fixtures: 'مواجهات الجولة',
     candidates: 'مرشحون للتألق',
@@ -85,6 +86,9 @@ const I18N = {
     reason_weak_def: 'دفاع الخصم ضعيف',
     reason_solid_def: 'دفاع صلب',
     reason_strong_def: 'دفاع قوي',
+    sec_target_sub2: 'أرقام دفاع الخصم · آخر {w} جولات',
+    sec_avoid_sub2: 'أرقام دفاع الخصم · آخر {w} جولات',
+    sec_clean_sub2: 'أرقام النادي نفسه · آخر {w} جولات',
     reason_cs_chance: 'فرصة شباك نظيفة',
     reason_weak_atk: 'هجوم الخصم ضعيف',
     lbl_def_strength: 'قوة الدفاع',
@@ -103,6 +107,8 @@ const I18N = {
     vs: 'ضد', no_fixture: 'مفيش مباراة قادمة', gw_curve: 'منحنى الجولات', attack: 'هجوم', defence: 'دفاع',
     box_shots: 'تسديدات الصندوق', box_touches: 'لمسات الصندوق',
     bc_total: 'فرص كبيرة', bc_created: 'صناعة كبيرة', bc_missed: 'فرص مهدرة', season_tag: '(موسم)', card_chances: 'فرص مصنوعة',
+    big_created_season: 'فرص كبيرة مصنوعة (موسم)', big_missed_season: 'فرص مهدرة (موسم)',
+    per90_note: 'لكل 90: بس اللاعيبة اللي لعبت {m} دقيقة أو أكتر في الفترة المختارة — {n} لاعب مستبعد.',
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
@@ -170,6 +176,7 @@ const I18N = {
     stat_deadline_sub: '{t} left',
     table_title: 'League table', table_sub: 'Position, points and form',
     fixtures_title: 'Upcoming club fixtures', fixtures_sub: 'Fixture difficulty: 1 easiest — 5 hardest',
+    fdr_legend: 'Fixture difficulty', fdr_legend_note: '1 easiest — 5 hardest',
     played: 'P', won: 'W', drawn: 'D', lost: 'L', points: 'Pts',
     team_ph: 'FPL entry ID', show: 'Show',
     entry_hint: 'Your entry ID is in the URL of your team page on fantasy.premierleague.com.',
@@ -207,6 +214,9 @@ const I18N = {
     reason_weak_def: 'Weak opponent defence',
     reason_solid_def: 'Solid defence',
     reason_strong_def: 'Strong defence',
+    sec_target_sub2: "Opponent's numbers · last {w} gameweeks",
+    sec_avoid_sub2: "Opponent's numbers · last {w} gameweeks",
+    sec_clean_sub2: "The club's own numbers · last {w} gameweeks",
     reason_cs_chance: 'Clean sheet chance',
     reason_weak_atk: 'Weak opponent attack',
     lbl_def_strength: 'Defence',
@@ -225,6 +235,8 @@ const I18N = {
     vs: 'vs', no_fixture: 'No fixture', gw_curve: 'Gameweek curve', attack: 'Attack', defence: 'Defence',
     box_shots: 'Box shots', box_touches: 'Box touches',
     bc_total: 'Big chances', bc_created: 'Big chances created', bc_missed: 'Big chances missed', season_tag: '(season)', card_chances: 'Chances made',
+    big_created_season: 'Big chances created (season)', big_missed_season: 'Big chances missed (season)',
+    per90_note: 'Per 90: only players with {m}+ minutes in the selected window — {n} players left out.',
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
@@ -710,6 +722,8 @@ const COLS = [
   { key: 'sot', label: 'sot', sortable: true, group: 'att', fmt: 'n' },
   { key: 'ibox', label: 'ibox', sortable: true, group: 'att', fmt: 'n' },
   { key: 'chances_created', label: 'chances_created', sortable: true, group: 'att', fmt: 'n' },
+  { key: 'bcc_season', label: 'big_created_season', sortable: true, group: 'att', fmt: 'n', season: true },
+  { key: 'bcm_season', label: 'big_missed_season', sortable: true, group: 'att', fmt: 'n', season: true },
   { key: 'xa', label: 'xa', sortable: true, group: 'att', fmt: 'f2' },
   { key: 'tb', label: 'touches_box', sortable: true, group: 'att', fmt: 'n' },
   { key: 'dc', label: 'def_contrib', sortable: true, group: 'def', fmt: 'n' },
@@ -745,6 +759,13 @@ function tbStat(p) {
    different number from the one it shows. */
 function colValue(p, c, st) {
   if (c.key === 'name' || c.key === 'c' || c.key === 'own') return p[c.key];
+  // season-only figures are never scaled by the per-90 factor: dividing a season
+  // total by a filtered minutes count would invent a number
+  if (c.season) {
+    const bc = S.bigChances && S.bigChances[p.id];
+    if (!bc) return null;
+    return c.key === 'bcc_season' ? bc.bcc : bc.bcm;
+  }
   if (st && st[c.key] != null) return st[c.key];
   return p[c.key];
 }
@@ -766,8 +787,14 @@ function fmtCell(kind, v) {
   return fmtN(v);
 }
 
+/* A per-90 rate off one minute of football is arithmetic without meaning, so
+   the per-90 view only ranks players who have played at least this much in the
+   window on screen. Season totals still show everyone. */
+const PER90_MIN_MINUTES = 450;
+
 function applyFilters() {
   const f = S.filters;
+  S.per90Dropped = 0;
   const q = f.q.trim().toLowerCase();
   S.view = S.players.filter((p) => {
     if (f.pos !== 'all' && p.p !== Number(f.pos)) return false;
@@ -783,6 +810,10 @@ function applyFilters() {
     if (f.playedOnly) {
       const st = statOf(p);
       if (!st || st.matches === 0) return false;
+    }
+    if (f.per90) {
+      const st = statOf(p);
+      if (!st || (st.min || 0) < PER90_MIN_MINUTES) { S.per90Dropped += 1; return false; }
     }
     if (q) {
       const team = S.teamMap[p.t];
@@ -888,7 +919,11 @@ function renderPlayerTable() {
   $('#pbody').innerHTML = rows.join('');
   requestAnimationFrame(syncTableVars);
   const count = $('#player-count');
-  if (count) count.textContent = t('count_results', { n: fmtN(S.view.length) });
+  if (count) {
+    let label = t('count_results', { n: fmtN(S.view.length) });
+    if (S.filters.per90) label += ' · ' + t('per90_note', { m: fmtN(PER90_MIN_MINUTES), n: fmtN(S.per90Dropped || 0) });
+    count.textContent = label;
+  }
   const state = $('#players-state');
   if (state) {
     const empty = S.view.length === 0;
@@ -1164,8 +1199,8 @@ function clubSecCard(r, kind) {
     : kind === 'avoid' ? (r.oppDef >= bands.solid ? t('reason_solid_def') : t('reason_strong_def'))
       : (r.oppAtk <= bands.weak ? t('reason_weak_atk') : t('reason_cs_chance'));
   const stats = kind === 'clean'
-    ? `<div><span>GA</span><b>${(Number(r.ga) || 0).toFixed(1)}</b></div><div><span>xGC</span><b>${(Number(r.xgc) || 0).toFixed(2)}</b></div>`
-    : `<div><span>xGC</span><b>${(Number(r.oppXgc) || 0).toFixed(2)}</b></div><div><span>${esc(t('lbl_def_strength'))}</span><b>${fmtN(r.oppDef)}</b></div>`;
+    ? `<div><span>GA · ${esc(r.short)}</span><b>${(Number(r.ga) || 0).toFixed(1)}</b></div><div><span>xGC · ${esc(r.short)}</span><b>${(Number(r.xgc) || 0).toFixed(2)}</b></div>`
+    : `<div><span>xGC · ${esc(r.opp)}</span><b>${(Number(r.oppXgc) || 0).toFixed(2)}</b></div><div><span>${esc(t('lbl_def_strength'))} · ${esc(r.opp)}</span><b>${fmtN(r.oppDef)}</b></div>`;
   return `<article class="csc">
     <div class="csc-top">
       <img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
@@ -1179,6 +1214,15 @@ function clubSecCard(r, kind) {
 
 function renderClubSections() {
   if (!S.clubSections) return;
+  const win = S.clubSections.window || {};
+  const w = win.from && win.to ? (win.to - win.from + 1) : 6;
+  const sub = (id, key) => {
+    const el = document.querySelector(`[data-i18n="${id}"]`);
+    if (el) el.textContent = t(key, { w });
+  };
+  sub('sec_target_sub', 'sec_target_sub2');
+  sub('sec_avoid_sub', 'sec_avoid_sub2');
+  sub('sec_clean_sub', 'sec_clean_sub2');
   const fill = (id, list, kind) => {
     const el = $('#' + id);
     if (el) el.innerHTML = (list || []).map((r) => clubSecCard(r, kind)).join('');
