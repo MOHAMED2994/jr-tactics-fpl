@@ -50,7 +50,7 @@
       journey: 'مشوار الجولات', leagues: 'الليجز',
       empty_src: 'الجدول الرسمي مش رادّ دلوقتي — الأرقام اللي محتاجة الجدول مش هتظهر لحد ما يرجع.',
       pts: 'نقاط', own: 'الاختيار', left: 'لسه', h: 'أرضه', a: 'خارج',
-      gained: 'كسب', lost: 'نزل',
+      gained: 'كسب', lost: 'نزل', playing: 'بيلعب',
     },
     en: {
       live: 'Live', plan: 'Plan', ticker: 'Ticker', whatif: 'What if', market: 'Market',
@@ -88,7 +88,7 @@
       journey: 'Gameweek run', leagues: 'Leagues',
       empty_src: 'The official table is not answering — anything that needs it stays blank until it does.',
       pts: 'pts', own: 'owned', left: 'yet', h: 'H', a: 'A',
-      gained: 'up', lost: 'down',
+      gained: 'up', lost: 'down', playing: 'playing',
     },
   };
 
@@ -437,14 +437,15 @@
       `<button class="tm-tab${TS.tab === k ? ' is-on' : ''}" type="button" data-tmtab="${k}">${esc(label)}</button>`).join('')}</div>`;
   }
 
-  function statBox(label, value, cmp, note, cls) {
-    return `<article class="tm-box ${cls || ''}">
+  function statBox(label, value, cmp, note, tone) {
+    return `<article class="tm-box">
       <span class="tm-box-l">${esc(label)}</span>
-      <b class="tm-box-v">${value}</b>
+      <b class="tm-box-v ${tone || ''}">${value}</b>
       <span class="tm-box-c">${cmp}</span>
       <p class="tm-box-n">${esc(note)}</p>
     </article>`;
   }
+  const toneOf = (n) => (n == null || Number.isNaN(n) ? '' : n > 0 ? 'good' : n < 0 ? 'bad' : '');
 
   function boxes(rows) {
     const gw = gwPoints(rows);
@@ -500,42 +501,54 @@
     const arrow = (now, before) => {
       if (now == null || before == null || now === before) return '';
       const upNow = now < before;
-      return ` <span class="${upNow ? 'up' : 'down'}" dir="ltr">${upNow ? '▲' : '▼'} ${nf(Math.abs(before - now))}</span>`;
+      return ` <span class="${upNow ? 'good' : 'bad'}" dir="ltr">${upNow ? '▲' : '▼'} ${nf(Math.abs(before - now))}</span>`;
     };
 
     return `<div class="tm-grid">
-      ${statBox(tt('b1'), nf(shown) + (shown > 0 ? '+' : ''), `${esc(tt('c_proj_end'))} ${nf(projEnd)}`, tt('n1'))}
-      ${statBox(tt('b2'), nf(total), `${esc(tt('c_top_gw'))} ${topGw == null ? '—' : nf(topGw)}`, tt('n2'))}
-      ${statBox(tt('b3'), rk(rank) + arrow(rank, lastRank), projRank == null ? esc(tt('c_no_proj')) : `${esc(tt('c_proj_rank'))} ${nf(projRank)}`, tt('n3'))}
-      ${statBox(tt('b4'), gap == null ? '—' : signed(gap), `${esc(tt('c_avg'))} ${avg == null ? '—' : avg.toFixed(1)}`, tt('n4', { n: nf(TS.table ? TS.table.n : 0) }))}
-      ${statBox(tt('b5'), tmplGap == null ? '—' : signed(tmplGap), `${esc(tt('c_tmpl'))} ${tmpl == null ? '—' : nf(tmpl)}`, tt('n5'))}
-      ${statBox(tt('b6'), around == null ? '—' : nf(Math.round(around)), deficit == null ? '—' : `${esc(deficit > 0 ? tt('c_need') : tt('c_over'))} ${nf(Math.abs(Math.round(deficit)))}`, tt('n6'))}
+      ${statBox(tt('b1'), nf(shown) + (shown > 0 ? '+' : ''), `${esc(tt('c_proj_end'))} ${nf(projEnd)}`, tt('n1'), shown > 0 ? 'good' : '')}
+      ${statBox(tt('b2'), nf(total), `${esc(tt('c_top_gw'))} ${topGw == null ? '—' : nf(topGw)}`, tt('n2'), '')}
+      ${statBox(tt('b3'), rk(rank) + arrow(rank, lastRank), projRank == null ? esc(tt('c_no_proj')) : `${esc(tt('c_proj_rank'))} ${nf(projRank)}`, tt('n3'), '')}
+      ${statBox(tt('b4'), gap == null ? '—' : signed(gap), `${esc(tt('c_avg'))} ${avg == null ? '—' : avg.toFixed(1)}`, tt('n4', { n: nf(TS.table ? TS.table.n : 0) }), toneOf(gap))}
+      ${statBox(tt('b5'), tmplGap == null ? '—' : signed(tmplGap), `${esc(tt('c_tmpl'))} ${tmpl == null ? '—' : nf(tmpl)}`, tt('n5'), toneOf(tmplGap))}
+      ${statBox(tt('b6'), around == null ? '—' : nf(Math.round(around)), deficit == null ? '—' : `${esc(deficit > 0 ? tt('c_need') : tt('c_over'))} ${nf(Math.abs(Math.round(deficit)))}`, tt('n6'), deficit == null ? '' : deficit > 0 ? 'bad' : 'good')}
     </div>
     <p class="tm-foot">${esc(tt('foot'))}</p>`;
+  }
+
+  function ownTier(own) {
+    if (own == null || Number.isNaN(own)) return { mark: '', known: false };
+    if (own < 15) return { mark: '🎲', known: true };
+    if (own <= 25) return { mark: '🥷', known: true };
+    return { mark: '😈', known: true };
   }
 
   function playerCard(r) {
     const tm = teamOf(r.team);
     const shirt = tm && tm.code ? SHIRT(tm.code, r.type) : '';
     const fx = r.fx;
-    const fxTxt = fx
-      ? `${fx.started ? (fx.done ? '' : '') : tt('left')} ${fx.home ? tt('h') : tt('a')} ${esc(teamOf(fx.opp).short || '')}`
-      : '';
+    let fxTxt = '';
+    if (fx) {
+      if (!fx.started) fxTxt = `${tt('left')} ${fx.home ? tt('h') : tt('a')} ${teamOf(fx.opp).short || ''}`;
+      else if (!fx.done) fxTxt = tt('playing');
+      else fxTxt = `${(r.lv ? r.lv.min : 0) || 0}′`;
+    }
+    const lv = r.lv;
     const badges = [];
     if (r.c) badges.push('<i class="tb tb-c">C</i>');
     if (r.v) badges.push('<i class="tb tb-v">VC</i>');
-    if (r.lv && r.lv.g) badges.push(`<i class="tb tb-g">${r.lv.g}</i>`);
-    if (r.lv && r.lv.a) badges.push(`<i class="tb tb-a">${r.lv.a}</i>`);
-    if (r.lv && r.lv.yc) badges.push('<i class="tb tb-y"></i>');
-    if (r.lv && r.lv.rc) badges.push('<i class="tb tb-r"></i>');
-    if (r.own >= 25) badges.push('<i class="tb tb-t">T</i>');
-    else if (r.own > 0 && r.own < 10) badges.push('<i class="tb tb-d">D</i>');
+    if (lv && lv.g) badges.push(`<i class="tb tb-ball">${'⚽'}</i>`);
+    if (lv && lv.a) badges.push('<i class="tb tb-as">A</i>');
+    if (lv && lv.yc) badges.push('<i class="tb tb-yc"></i>');
+    if (lv && lv.rc) badges.push('<i class="tb tb-rc"></i>');
+    const tier = ownTier(r.own);
+    if (tier.mark) badges.push(`<i class="tb tb-tier">${tier.mark}</i>`);
+    const mult = r.mult > 1 ? `×${r.mult}` : '';
     return `<article class="tpc${r.pos <= 11 ? '' : ' tpc-bench'}">
       <div class="tpc-b">${badges.join('')}</div>
       ${shirt ? `<img class="tpc-shirt" src="${shirt}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />` : ''}
       <b class="tpc-n">${esc(r.name)}</b>
-      <span class="tpc-p">${nf(r.pts)}</span>
-      <span class="tpc-f">${fxTxt}</span>
+      <span class="tpc-p">${nf(r.pts)}${mult ? `<i>${mult}</i>` : ''}</span>
+      <span class="tpc-f">${esc(fxTxt)}</span>
     </article>`;
   }
 
@@ -548,11 +561,27 @@
       const l = line(t);
       return l.length ? `<div class="tpc-row">${l.map(playerCard).join('')}</div>` : '';
     }).join('');
+    const eh = (TS.entry.picks && TS.entry.picks.entry_history) || {};
+    const gw = (TS.table && TS.table.his ? TS.table.his.event : gwPoints(rows));
+    const total = (eh.total_points || 0) - (eh.points || 0) + gw;
+    const rank = (TS.entry.summary && TS.entry.summary.overall_rank) || null;
+    const benchScored = bench.reduce((s2, r) => s2 + (r.pts || 0), 0);
     return `<div class="tm-pitch-wrap">
       <div class="tm-pitch-head"><span>${esc(tt('squad'))} ${esc(formation(rows))}</span><span>${esc(tt('bench'))} ${nf(benchPts)}</span></div>
       <div class="tm-pitch">
         <span class="tm-side tm-side-r">Jr Tactics</span>
         <span class="tm-side tm-side-l">Jr Tactics</span>
+        <div class="tm-corner" dir="ltr"><b>${nf(gw)}(${nf(benchScored)})=${nf(gw)}</b><span>${nf(rank)} <i class="down">▼</i></span></div>
+        <svg class="tm-lines" viewBox="0 0 100 136" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="1" y="1" width="98" height="134" rx="2"></rect>
+          <line x1="1" y1="68" x2="99" y2="68"></line>
+          <circle cx="50" cy="68" r="13"></circle>
+          <circle cx="50" cy="68" r="1"></circle>
+          <rect x="22" y="1" width="56" height="15"></rect>
+          <rect x="36" y="1" width="28" height="6"></rect>
+          <rect x="22" y="120" width="56" height="15"></rect>
+          <rect x="36" y="129" width="28" height="6"></rect>
+        </svg>
         <div class="tpc-rows">${rowsHtml}</div>
       </div>
       <div class="tpc-benchrow">${bench.map(playerCard).join('')}</div>
