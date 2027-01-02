@@ -128,7 +128,7 @@ const I18N = {
     fx_note: 'بيتحدث تلقائيًا · الجولة {gw} · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
     conceded_title: 'استقبال الفرص', conceded_pos: 'حسب مركز اللاعب', conceded_loc: 'حسب مكان التسديدة',
     zone_left: 'شمال', zone_centre: 'وسط', zone_right: 'يمين',
-    chance_word: 'فرصة', attempt_word: 'محاولة', zone_foot: '{n} {w} · {m} مباريات', matches_n: '{n} مباريات',
+    chance_word: 'فرصة', attempt_word: 'محاولة', zone_foot: '{n} {w} · {m} مباريات', zone_foot_box: '{n} {w} {b} · {m} مباريات', matches_n: '{n} مباريات',
     src_pl: 'البريميرليج', src_fm: 'FotMob', in_box: 'داخل الصندوق', match_src_one: '{c}: كل المحاولات {a} · تسديدات {s}',
     zone_unp: 'منها {n} {w} بدون اتجاه (لم تُوزَّع على شمال/وسط/يمين)',
     p_1: 'آخر جولة', p_2: 'آخر جولتين', p_3: 'آخر 3 جولات', p_5: 'آخر 5 جولات', p_all: 'كل الجولات',
@@ -258,7 +258,7 @@ const I18N = {
     fx_note: 'Updates automatically · gameweek {gw} · {n} matches · includes the latest matches and the full attacking and defensive numbers.',
     conceded_title: 'Chances conceded', conceded_pos: 'By player position', conceded_loc: 'By shot location',
     zone_left: 'Left', zone_centre: 'Centre', zone_right: 'Right',
-    chance_word: 'chances', attempt_word: 'attempts', zone_foot: '{n} {w} · {m} matches', matches_n: '{n} matches',
+    chance_word: 'chances', attempt_word: 'attempts', zone_foot: '{n} {w} · {m} matches', zone_foot_box: '{n} {w} {b} · {m} matches', matches_n: '{n} matches',
     src_pl: 'Premier League', src_fm: 'FotMob', in_box: 'in the box', match_src_one: '{c}: all attempts {a} · shots {s}',
     zone_unp: 'of which {n} {w} with no direction (not split left/centre/right)',
     p_1: 'Last GW', p_2: 'Last 2 GWs', p_3: 'Last 3 GWs', p_5: 'Last 5 GWs', p_all: 'All gameweeks',
@@ -1834,7 +1834,7 @@ function zonePanel(fplId, agg, label) {
         </div>`;
       }).join('')}
     </div>
-    <p class="zone-foot">${esc(t('zone_foot', { n: fmtN(tot), w: t('attempt_word'), m: fmtN(agg.matches) }))} ${esc(t('in_box'))} · ${esc(t('src_pl'))}</p>
+    <p class="zone-foot">${esc(t('zone_foot_box', { n: fmtN(tot), w: t('attempt_word'), b: t('in_box'), m: fmtN(agg.matches) }))} · ${esc(t('src_pl'))}</p>
     ${agg.unplaced ? `<p class="zone-unp">${esc(t('zone_unp', { n: fmtN(agg.unplaced), w: t('attempt_word') }))}</p>` : ''}
   </article>`;
 }
