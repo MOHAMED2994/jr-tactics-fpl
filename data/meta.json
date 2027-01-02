@@ -1,11 +1,11 @@
 {
-  "generated_at": "2027-01-02T02:11:42.482Z",
+  "generated_at": "2027-01-02T02:57:49.848Z",
   "source": "direct",
-  "fingerprint": "16595:355961:1151:68438:493:18:181:0:90",
+  "fingerprint": null,
   "season": "2026/27",
   "current_event": 19,
   "next_event": 20,
-  "total_players": 11526395,
+  "total_players": 11526480,
   "events": [
     {
       "id": 1,
