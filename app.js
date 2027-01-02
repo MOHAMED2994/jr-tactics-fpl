@@ -84,6 +84,7 @@ const I18N = {
     sec_clean_sub: 'دفاع قوي ضد هجوم ضعيف',
     reason_weak_def: 'دفاع الخصم ضعيف',
     reason_solid_def: 'دفاع صلب',
+    reason_strong_def: 'دفاع قوي',
     reason_cs_chance: 'فرصة شباك نظيفة',
     reason_weak_atk: 'هجوم الخصم ضعيف',
     lbl_def_strength: 'قوة الدفاع',
@@ -112,7 +113,7 @@ const I18N = {
     chances_faced: 'فرص مستقبلة', big_faced: 'فرص كبيرة مستقبلة', touches_faced: 'لمسات مستقبلة', ppda: 'PPDA',
     tackles: 'تدخلات', interceptions: 'اعتراضات', own: 'نسبة الاختيار', min: 'دقائق',
     pts: 'نقاط', price: 'السعر', cs: 'شباك نظيفة', gc: 'أهداف مستقبلة', saves: 'تصديات',
-    xgi: 'xGI', xa: 'xA', g: 'أهداف', assists: 'أسيطر',
+    xgi: 'xGI', xa: 'xA', g: 'أهداف', assists: 'أسيست',
     ict: 'ICT', yellow: 'أصفر', red: 'أحمر',
     side_att: 'هجوم', side_def: 'دفاع', p_n: 'آخر {n} جولات',
     fx_note: 'بيتحدث تلقائيًا · الجولة {gw} · {n} مباريات · تشمل أحدث المباريات والإحصائيات الهجومية والدفاعية كاملة.',
@@ -202,6 +203,7 @@ const I18N = {
     sec_clean_sub: 'good defence, weak attack to face',
     reason_weak_def: 'Weak opponent defence',
     reason_solid_def: 'Solid defence',
+    reason_strong_def: 'Strong defence',
     reason_cs_chance: 'Clean sheet chance',
     reason_weak_atk: 'Weak opponent attack',
     lbl_def_strength: 'Defence',
@@ -362,6 +364,7 @@ async function boot() {
     }).catch((e) => console.warn('clubs', e));
     getJSON('data/club-matches.json', 20000).then((cm) => {
       S.clubMatches = (cm && cm.rows) || null;
+      buildOwnStrength();
       initClubPeriod();
       renderClubs();
     }).catch((e) => console.warn('club matches', e));
@@ -505,13 +508,23 @@ function renderUpdated() {
   // A stale cycle must be visible on the page, not only in the footer.
   const banner = $('#stale-banner');
   if (!banner) return;
-  const ageMin = at ? (Date.now() - new Date(at).getTime()) / 60000 : Infinity;
+  // The data is only behind when a match has actually been played since it was
+  // built: a quiet morning with no fixtures is not a stale site. A finished
+  // match needs about two and a half hours to settle, so that is the mark.
+  const now = Date.now();
+  const dataTime = at ? new Date(at).getTime() : 0;
+  let newestKo = 0;
+  (S.fixtures || []).forEach((f) => {
+    const ko = Date.parse(f.ko);
+    if (!Number.isNaN(ko) && ko + 2.5 * 3600 * 1000 < now && ko > newestKo) newestKo = ko;
+  });
+  const behind = newestKo > 0 && dataTime < newestKo;
   const failed = Boolean(S.meta && S.meta.stale);
   if (failed) {
     banner.hidden = false;
     banner.className = 'stale-banner is-bad';
     banner.textContent = t('stale_failed', { t: at ? fmtDate(at) : t('never') });
-  } else if (ageMin > 45) {
+  } else if (behind) {
     banner.hidden = false;
     banner.className = 'stale-banner';
     banner.textContent = t('stale_old', { t: at ? fmtDate(at) : t('never') });
@@ -779,7 +792,7 @@ function applyFilters() {
     if (key === 'name') return p.n.toLowerCase();
     if (key === 'fdr') {
       const fx = nextFixtures(p.t, 5);
-      return fx.length ? fx.reduce((s, x) => s + x.diff, 0) / fx.length : 9;
+      return fx.length ? fx.reduce((s, x) => s + fdrOf(x.opp), 0) / fx.length : 9;
     }
     const col = COLS.find((c) => c.key === key);
     const v = col ? colValue(p, col, statOf(p)) : p[key];
@@ -829,10 +842,10 @@ function renderPlayerTable() {
     const team = S.teamMap[p.t];
     const fx = nextFixtures(p.t, 5);
     const chips = fx.length
-      ? fx.map((f) => `<i class="${diffClass(f.diff)}" title="${esc((S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?') + ' ' + (f.home ? '(H)' : '(A)') + ' · ' + t('gw') + ' ' + f.e)}">${f.diff}</i>`).join('')
+      ? fx.map((f) => `<i class="${diffClass(fdrOf(f.opp))}" title="${esc((S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?') + ' ' + (f.home ? '(H)' : '(A)') + ' · ' + t('gw') + ' ' + f.e)}">${fdrOf(f.opp)}</i>`).join('')
       : '<i class="blank">–</i>';
     const dots = fx.length
-      ? `<span class="mini-fdr">${fx.map((f) => `<i class="${diffClass(f.diff)}" title="${esc((S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?') + ' ' + (f.home ? '(H)' : '(A)'))}"></i>`).join('')}</span>`
+      ? `<span class="mini-fdr">${fx.map((f) => `<i class="${diffClass(fdrOf(f.opp))}" title="${esc((S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?') + ' ' + (f.home ? '(H)' : '(A)'))}"></i>`).join('')}</span>`
       : '';
     const cells = cols.map((c) => {
       if (c.key === 'name') {
@@ -934,6 +947,50 @@ function initClubPeriod() {
   }
 }
 
+/* ------------------------------------------------------- fixture difficulty */
+/* Our own difficulty rating, not FPL's: the opponent's rolling six-gameweek
+   strength on the same 0-100 scale the tables use, cut into five bands. */
+function buildOwnStrength() {
+  const rows = S.clubMatches || [];
+  if (!rows.length) { S.ownStrength = {}; return; }
+  const maxGw = rows.reduce((m, r) => Math.max(m, r.gw || 0), 0);
+  const from = Math.max(1, maxGw - 5);
+  const agg = new Map();
+  for (const r of rows) {
+    if ((r.gw || 0) < from) continue;
+    const a = agg.get(r.t) || { id: r.t, played: 0, xg: 0, xgc: 0, xgN: 0, xgcN: 0 };
+    a.played += 1;
+    if (r.xg != null) { a.xg += Number(r.xg) || 0; a.xgN += 1; }
+    if (r.xgc != null) { a.xgc += Number(r.xgc) || 0; a.xgcN += 1; }
+    agg.set(r.t, a);
+  }
+  const list = [...agg.values()];
+  const mean = (k, n) => {
+    const v = list.filter((a) => a[n] > 0).map((a) => a[k] / a[n]);
+    return v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0;
+  };
+  const avgFor = mean('xg', 'xgN');
+  const avgAgainst = mean('xgc', 'xgcN');
+  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  const out = {};
+  list.forEach((a) => {
+    const atk = a.xgN && avgFor > 0 ? clamp(50 * (a.xg / a.xgN) / avgFor) : null;
+    const def = a.xgcN ? (a.xgc > 0 ? (avgAgainst > 0 ? clamp(50 * avgAgainst / (a.xgc / a.xgcN)) : null) : 100) : null;
+    out[a.id] = (atk == null || def == null) ? null : Math.round((atk + def) / 2);
+  });
+  S.ownStrength = out;
+}
+
+function fdrOf(oppId) {
+  const v = S.ownStrength ? S.ownStrength[oppId] : null;
+  if (v == null) return 3;
+  if (v >= 70) return 5;
+  if (v >= 58) return 4;
+  if (v >= 45) return 3;
+  if (v >= 33) return 2;
+  return 1;
+}
+
 function clubAgg() {
   const rows = S.clubMatches || [];
   const maxGw = rows.reduce((m, r) => Math.max(m, r.gw || 0), 0);
@@ -947,13 +1004,13 @@ function clubAgg() {
   });
   const byClub = new Map();
   for (const r of kept) {
-    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, ppdaSum: 0, ppdaN: 0 };
+    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, xgN: 0, xgcN: 0, ppdaSum: 0, ppdaN: 0 };
     a.played += 1;
     a.pts += Number(r.pts) || 0;
     a.goals += Number(r.goals) || 0;
     a.gc += Number(r.goals_conceded) || 0;
-    a.xg += Number(r.xg) || 0;
-    a.xgc += Number(r.xgc) || 0;
+    if (r.xg != null) { a.xg += Number(r.xg) || 0; a.xgN += 1; }
+    if (r.xgc != null) { a.xgc += Number(r.xgc) || 0; a.xgcN += 1; }
     a.shots += Number(r.total_scoring_att) || 0;
     a.sot += Number(r.ontarget_scoring_att) || 0;
     a.ibox += Number(r.attempts_ibox) || 0;
@@ -968,12 +1025,14 @@ function clubAgg() {
   }
   const list = [...byClub.values()];
   // league average for and against over exactly the rows on screen
-  const avg = (k) => {
-    const vals = list.filter((a) => a.played > 0).map((a) => a[k] / a.played);
+  // a match whose xG never arrived is left out of the average instead of
+  // counting as a clean sheet
+  const avg = (k, n) => {
+    const vals = list.filter((a) => a[n] > 0).map((a) => a[k] / a[n]);
     return vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : 0;
   };
-  const avgFor = avg('xg');
-  const avgAgainst = avg('xgc');
+  const avgFor = avg('xg', 'xgN');
+  const avgAgainst = avg('xgc', 'xgcN');
   list.forEach((a) => {
     const tm = S.teamMap[a.id] || {};
     a.name = tm.name || '';
@@ -981,8 +1040,12 @@ function clubAgg() {
     a.ppda = a.ppdaN ? +(a.ppdaSum / a.ppdaN).toFixed(2) : null;
     a.xg = +a.xg.toFixed(2);
     a.xgc = +a.xgc.toFixed(2);
-    a.atk = a.played && avgFor ? Math.round(50 * (a.xg / a.played) / avgFor) : null;
-    a.def = a.played && avgAgainst ? Math.round(50 * avgAgainst / (a.xgc / a.played)) : null;
+    // 0-100 with 50 the average of the set on screen. A club that conceded
+    // nothing in the window sits at the top of the scale instead of dividing by
+    // zero, and nothing is allowed past 100.
+    const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+    a.atk = a.xgN && avgFor > 0 ? clamp(50 * (a.xg / a.xgN) / avgFor) : null;
+    a.def = a.xgcN ? (a.xgc > 0 ? (avgAgainst > 0 ? clamp(50 * avgAgainst / (a.xgc / a.xgcN)) : null) : 100) : null;
     delete a.ppdaSum; delete a.ppdaN;
   });
   list.sort((x, y) => y.pts - x.pts || y.goals - x.goals);
@@ -1064,13 +1127,13 @@ function renderClubs() {
     return `<article class="club-card">
       <div class="club-head">
         <img src="${BADGE(tm.code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />
-        <div class="ci"><h3>${esc(tm.name)}</h3><span>${esc(t('rank'))} ${tm.pos} · ${tm.pts} ${esc(t('points'))}${fx.length ? ' · ' + esc(t('avg_diff')) + ' ' + fmt1(fx.reduce((s, f) => s + f.diff, 0) / fx.length) : ''}</span></div>
+        <div class="ci"><h3>${esc(tm.name)}</h3><span>${esc(t('rank'))} ${tm.pos} · ${tm.pts} ${esc(t('points'))}${fx.length ? ' · ' + esc(t('avg_diff')) + ' ' + fmt1(fx.reduce((s, f) => s + fdrOf(f.opp), 0) / fx.length) : ''}</span></div>
       </div>
       <div class="club-fixtures">
         ${fx.length ? fx.map((f) => `<div class="fx-row">
           <span class="gw">${esc(t('gw'))} ${f.e}</span>
           <span class="opp">${S.teamMap[f.opp] ? `<img class="fx-opp-crest" src="${BADGE(S.teamMap[f.opp].code)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" />` : ''}<b>${esc(S.teamMap[f.opp] ? S.teamMap[f.opp].short : '?')}</b><span class="ha">${f.home ? 'H' : 'A'}</span></span>
-          <span class="diff ${diffClass(f.diff)}">${f.diff}</span>
+          <span class="diff ${diffClass(fdrOf(f.opp))}">${fdrOf(f.opp)}</span>
         </div>`).join('') : `<div class="fx-row"><span class="opp muted">${esc(t('no_data'))}</span></div>`}
       </div>
     </article>`;
@@ -1080,9 +1143,12 @@ function renderClubs() {
 // --- the three club sections on the clubs tab ------------------------------
 function clubSecCard(r, kind) {
   const tm = teamOf(r.id);
+  // the band edges come from the spread of the scale itself (data/club-sections.json),
+  // so "solid" only appears for the clubs in the top quarter of it
+  const bands = (S.clubSections && S.clubSections.bands) || { solid: 63, strong: 58, weak: 44 };
   const reason = kind === 'target' ? t('reason_weak_def')
-    : kind === 'avoid' ? t('reason_solid_def')
-      : (r.oppAtk < 45 ? t('reason_weak_atk') : t('reason_cs_chance'));
+    : kind === 'avoid' ? (r.oppDef >= bands.solid ? t('reason_solid_def') : t('reason_strong_def'))
+      : (r.oppAtk <= bands.weak ? t('reason_weak_atk') : t('reason_cs_chance'));
   const stats = kind === 'clean'
     ? `<div><span>GA</span><b>${(Number(r.ga) || 0).toFixed(1)}</b></div><div><span>xGC</span><b>${(Number(r.xgc) || 0).toFixed(2)}</b></div>`
     : `<div><span>xGC</span><b>${(Number(r.oppXgc) || 0).toFixed(2)}</b></div><div><span>${esc(t('lbl_def_strength'))}</span><b>${fmtN(r.oppDef)}</b></div>`;
@@ -1283,7 +1349,7 @@ function openPlayer(id) {
   const fixturesHtml = fx.length ? `<div class="sh-sub">${esc(t('fixtures'))}</div><div class="sh-fixtures">${fx.map((f) => `
       <div class="fx-row"><span class="gw">${esc(t('gw'))} ${f.e}</span>
       <span class="opp"><b>${esc(S.teamMap[f.opp] ? S.teamMap[f.opp].name : '?')}</b><span class="ha">${f.home ? 'H' : 'A'}</span></span>
-      <span class="diff ${diffClass(f.diff)}">${f.diff}</span></div>`).join('')}</div>` : '';
+      <span class="diff ${diffClass(fdrOf(f.opp))}">${fdrOf(f.opp)}</span></div>`).join('')}</div>` : '';
   $('#sheet-body').innerHTML = `
     <div class="sh-head">
       <img class="sh-photo" src="${PHOTO(p.code)}" alt="" onerror="this.style.display='none'" />
