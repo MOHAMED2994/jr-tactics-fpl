@@ -252,6 +252,7 @@
     let ok = 0;
     for (const p of pages) {
       try {
+        if (ok) await new Promise((r) => setTimeout(r, 220)); // the reader allows 20 a minute
         const d = await jget('/leagues-classic/314/standings/?page_standings=' + p);
         const res = (d.standings && d.standings.results) || [];
         if (!res.length) continue;
@@ -281,10 +282,14 @@
 
   async function fetchLeaderPicks(entryId) {
     if (!TS.gw || (TS.leaderPicks && TS.leaderPicks.entry === entryId)) return;
-    try {
-      const d = await jget('/entry/' + entryId + '/event/' + TS.gw + '/picks/');
-      TS.leaderPicks = { entry: entryId, ids: (d.picks || []).map((p) => p.element) };
-    } catch (e) { /* the comparison card says it could not read it */ }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const d = await jget('/entry/' + entryId + '/event/' + TS.gw + '/picks/');
+        const ids = (d.picks || []).map((p) => p.element);
+        if (ids.length) { TS.leaderPicks = { entry: entryId, ids }; return; }
+      } catch (e) { /* the reader throttles in bursts; try again shortly */ }
+      await new Promise((r) => setTimeout(r, 1500 + attempt * 1500));
+    }
   }
 
   const readCache = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
