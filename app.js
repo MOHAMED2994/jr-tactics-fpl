@@ -1010,7 +1010,7 @@ function clubAgg() {
   });
   const byClub = new Map();
   for (const r of kept) {
-    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, sp_gc: 0, pen_for: 0, pen_against: 0, xgN: 0, xgcN: 0, ppdaSum: 0, ppdaN: 0 };
+    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, sp_gc: 0, pen_for: 0, pen_against: 0, spN: 0, penN: 0, xgN: 0, xgcN: 0, ppdaSum: 0, ppdaN: 0 };
     a.played += 1;
     a.pts += Number(r.pts) || 0;
     a.goals += Number(r.goals) || 0;
@@ -1026,9 +1026,8 @@ function clubAgg() {
     a.chances_faced += Number(r.chances_faced) || 0;
     a.big_faced += Number(r.big_faced) || 0;
     a.touches_faced += Number(r.touches_faced) || 0;
-    a.sp_gc += Number(r.sp_conceded) || 0;
-    a.pen_for += Number(r.pen_for) || 0;
-    a.pen_against += Number(r.pen_against) || 0;
+    if (r.sp_conceded != null) { a.sp_gc += Number(r.sp_conceded) || 0; a.spN += 1; }
+    if (r.pen_for != null) { a.pen_for += Number(r.pen_for) || 0; a.pen_against += Number(r.pen_against) || 0; a.penN += 1; }
     if (r.ppda != null) { a.ppdaSum += Number(r.ppda); a.ppdaN += 1; }
     byClub.set(r.t, a);
   }
@@ -1055,6 +1054,9 @@ function clubAgg() {
     const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
     a.atk = a.xgN && avgFor > 0 ? clamp(50 * (a.xg / a.xgN) / avgFor) : null;
     a.def = a.xgcN ? (a.xgc > 0 ? (avgAgainst > 0 ? clamp(50 * avgAgainst / (a.xgc / a.xgcN)) : null) : 100) : null;
+    // no set-piece or penalty rows yet means "—", never a zero
+    if (!a.spN) a.sp_gc = null;
+    if (!a.penN) { a.pen_for = null; a.pen_against = null; }
     delete a.ppdaSum; delete a.ppdaN;
   });
   list.sort((x, y) => y.pts - x.pts || y.goals - x.goals);
