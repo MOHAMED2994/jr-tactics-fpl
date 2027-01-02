@@ -687,6 +687,12 @@ function initPeriodControls() {
   };
   paint();
 
+  // boot() calls this once per data file that lands, so the listeners below are
+  // attached on the first pass only. Attaching them twice made every click flip
+  // the filter on and straight back off, which is why لكل 90 looked dead.
+  if (S.periodBound) return;
+  S.periodBound = true;
+
   sel.addEventListener('change', (e) => { S.filters.period = e.target.value; renderPlayerTable(); });
   if (venue) venue.addEventListener('click', (e) => {
     const b = e.target.closest('[data-venue]'); if (!b) return;
@@ -1242,6 +1248,7 @@ function renderClubSections() {
 /* ------------------------------------------------------------- my team */
 async function loadEntry(id) {
   const box = $('#entry-result');
+  if (!box) return;
   const clean = String(id || '').trim();
   if (!/^\d{1,9}$/.test(clean)) {
     box.innerHTML = `<div class="panel"><div class="state error">${esc(t('entry_notfound'))}</div></div>`;
@@ -1321,6 +1328,7 @@ function normalizeEntry(entry, history, picks) {
 
 function renderEntry(d, live) {
   const box = $('#entry-result');
+  if (!box) return;
   const p = d.profile || {}, s = d.summary || {};
   const cur = (d.current || []).slice(-1)[0] || {};
   const prev = (d.current || []).slice(-2)[0] || {};
@@ -1578,11 +1586,14 @@ function setTab(tab, fromHash) {
 }
 
 function ensureTeam() {
+  // the team tab is its own module now: team.js owns the markup and the live read
+  if (window.JRT_TEAM) { window.JRT_TEAM.mount(); return; }
   if (S.entryLoaded || !S.ready) return;
   S.entryLoaded = true;
   loadQuick();
   const last = store.get('jr_entry') || DEFAULT_ENTRY;
-  $('#entry-id').value = last;
+  const input = $('#entry-id');
+  if (input) input.value = last;
   loadEntry(last);
 }
 
@@ -1705,7 +1716,8 @@ function bindUI() {
   $('#sheet').addEventListener('click', (e) => { if (e.target.dataset.close) closeSheet(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
-  $('#entry-form').addEventListener('submit', (e) => {
+  const entryForm = $('#entry-form');
+  if (entryForm) entryForm.addEventListener('submit', (e) => {
     e.preventDefault();
     loadEntry($('#entry-id').value);
   });

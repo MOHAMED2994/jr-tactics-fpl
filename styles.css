@@ -568,10 +568,10 @@ body.sheet-open{overflow:hidden}
 .cand-opp{font-size:13.5px;color:var(--fg-muted);font-weight:600}
 .cand-shirt{width:58px;height:58px;object-fit:contain;flex:0 0 auto}
 .cand-reason{color:#1fb6e0;font-weight:800;font-size:12.5px;text-align:right;margin-top:2px}
-.cand-stats{display:flex;justify-content:space-between;gap:6px;margin-top:auto}
-.cand-stats>div{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}
+.cand-stats{display:flex;justify-content:space-between;gap:8px;margin-top:auto;flex-wrap:wrap}
+.cand-stats>div{display:flex;flex-direction:row;align-items:baseline;gap:4px;white-space:nowrap}
 .cand-stats span{font-size:10.5px;color:var(--fg-muted);font-weight:600}
-.cand-stats b{font-size:15.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.cand-stats b{font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums}
 
 /* ---------- the three club sections ---------- */
 .club-sec{display:flex;gap:12px;overflow-x:auto;padding:2px 16px 14px;margin-inline:-16px;scroll-padding-inline:16px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
@@ -620,7 +620,7 @@ body.sheet-open{overflow:hidden}
 .cand-name{font-size:16px}
 .cand-reason{font-size:12px;margin-top:0}
 .cand-stats{margin-top:2px}
-.cand-stats b{font-size:15px}
+.cand-stats b{font-size:13px}
 .fx-card{padding:12px 10px 10px}
 .fx-ko{margin-top:4px}
 

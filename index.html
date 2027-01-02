@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Tajawal:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="team.css" />
 </head>
 <body>
 
@@ -172,16 +173,7 @@
   </section>
 
   <section class="view" id="view-team">
-    <div class="panel entry-panel">
-      <form id="entry-form" class="entry-form">
-        <label for="entry-id" class="sr-only">FPL ID</label>
-        <input id="entry-id" class="entry-input" inputmode="numeric" autocomplete="off" placeholder="رقم الفريق (FPL ID)" />
-        <button class="btn" type="submit" data-i18n="show">عرض</button>
-      </form>
-      <div class="quick" id="entry-quick"></div>
-      <p class="hint" data-i18n="entry_hint">رقم فريقك موجود في رابط صفحتك على موقع فانتازي.</p>
-    </div>
-    <div id="entry-result"></div>
+    <div id="team-mount"></div>
   </section>
 
   <section class="match-sheet" id="view-match" aria-hidden="true">
@@ -222,5 +214,6 @@
 </div>
 
 <script src="app.js" defer></script>
+<script src="team.js" defer></script>
 </body>
 </html>
