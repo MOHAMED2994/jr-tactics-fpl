@@ -74,6 +74,30 @@ for (const t of teams) teamIdOf.set(key(t.name), t.id);
 for (const t of teams) if (t.short) teamIdOf.set(key(t.short), t.id);
 
 // per fixture per club: set-piece goals conceded, penalty goals conceded, penalties scored
+// fallback: a match whose pair did not line up with the fixture list is still
+// placed when exactly one fixture of that pair is still unassigned
+const used = new Set(Object.values(fixtureOf));
+const pairOfFixture = new Map();
+for (const gw of matches.gameweeks || []) {
+  for (const f of gw.fixtures || []) {
+    if (!f.home || !f.away) continue;
+    pairOfFixture.set(f.id, [key(f.home.name), key(f.away.name)].sort().join('|'));
+  }
+}
+const assigned = new Set(Object.values(fixtureOf));
+for (const fmId of Object.keys(shots.matches || {})) {
+  if (fixtureOf[fmId] != null) continue;
+  // the pair can come straight from the shot map when the match list missed it
+  let pair = matchClubs[fmId];
+  if (!pair) {
+    const names = [...new Set((shots.matches[fmId] || []).map(([tid]) => fmTeams[tid]).filter(Boolean))];
+    if (names.length === 2) pair = names.map(key).sort().join('|');
+  }
+  if (!pair) continue;
+  const open = (fixturesByPair.get(pair) || []).filter((f) => !assigned.has(f.id));
+  if (open.length === 1) { fixtureOf[fmId] = open[0].id; assigned.add(open[0].id); }
+}
+
 const perFixture = new Map();
 let joined = 0;
 let missing = 0;
