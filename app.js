@@ -1361,7 +1361,7 @@ function playerSeason(p) {
   return {
     rows,
     tot: {
-      min: sum('min'), pts: sum('pts'), g: sum('g'), xg: sum('xg'), sh: sum('sh'), sot: sum('sot'),
+      min: sum('min'), pts: sum('pts'), g: sum('g'), a: sum('a'), xg: sum('xg'), sh: sum('sh'), sot: sum('sot'),
       ibox: sum('ibox'), xgi: sum('xgi'), xa: sum('xa'), ch: sum('ch'), tb: sum('tb'),
       dc: sum('dc'), sv: sum('sv'), cs: sum('cs'), gc: sum('gc'), bps: sum('bps'), bon: sum('bon'),
       yc: sum('yc'), rc: sum('rc'),
