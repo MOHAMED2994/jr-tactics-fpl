@@ -101,7 +101,7 @@
 .tb-as{background:rgba(255,255,255,.92);color:#12121c;font-size:9px;border-radius:3px;padding:0 3px}
 .tb-yc{background:#f5c14a;width:8px;min-width:8px;height:11px;padding:0}
 .tb-rc{background:#e11d48;width:8px;min-width:8px;height:11px;padding:0}
-.tb-tier{background:transparent;font-size:10px;padding:0;min-width:0}
+.tb-tier{width:12px;height:12px;display:inline-block;flex:0 0 auto;object-fit:contain;padding:0}
 .tpc-shirt{width:34px;height:34px;object-fit:contain}
 .tpc-n{font-size:10px;font-weight:600;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .tpc-p{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;display:inline-flex;align-items:baseline;gap:1px}

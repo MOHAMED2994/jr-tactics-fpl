@@ -515,11 +515,34 @@
     <p class="tm-foot">${esc(tt('foot'))}</p>`;
   }
 
+  // the tier marks are drawn as inline SVG so they look the same on every
+  // device: the emoji they stand for are missing from a lot of fonts
+  const TIER_ART = {
+    dice: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>"
+      + "<rect x='2.5' y='2.5' width='19' height='19' rx='4' fill='#ffffff' stroke='#1f2430' stroke-width='2'/>"
+      + "<circle cx='8' cy='8' r='1.9' fill='#1f2430'/><circle cx='16' cy='8' r='1.9' fill='#1f2430'/>"
+      + "<circle cx='12' cy='12' r='1.9' fill='#1f2430'/>"
+      + "<circle cx='8' cy='16' r='1.9' fill='#1f2430'/><circle cx='16' cy='16' r='1.9' fill='#1f2430'/></svg>",
+    ninja: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>"
+      + "<circle cx='12' cy='12.5' r='9.4' fill='#5a6485' stroke='#d7dcef' stroke-width='1.1'/>"
+      + "<rect x='3.4' y='9.2' width='17.2' height='6' rx='2.2' fill='#f6d3b0'/>"
+      + "<circle cx='8.9' cy='12.2' r='1.6' fill='#12151d'/><circle cx='15.1' cy='12.2' r='1.6' fill='#12151d'/>"
+      + "<path d='M12 2.4c-3.4 0-5.6 1.8-5.6 4.6h11.2c0-2.8-2.2-4.6-5.6-4.6z' fill='#5a6485'/>"
+      + "<path d='M2.9 8.4l3.6 2.3M21.1 8.4l-3.6 2.3' stroke='#e2467a' stroke-width='1.7' stroke-linecap='round'/></svg>",
+    devil: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>"
+      + "<path d='M4.6 3.4l2.6 4M19.4 3.4l-2.6 4' stroke='#c026d3' stroke-width='2.6' stroke-linecap='round'/>"
+      + "<circle cx='12' cy='13.4' r='8.2' fill='#c026d3'/>"
+      + "<circle cx='9' cy='11.6' r='1.6' fill='#12151d'/><circle cx='15' cy='11.6' r='1.6' fill='#12151d'/>"
+      + "<path d='M8.2 16.4c1.7 1.7 5.9 1.7 7.6 0' stroke='#12151d' stroke-width='1.8' fill='none' stroke-linecap='round'/>"
+      + "<path d='M9.4 6.6l1.2 1.4M14.6 6.6l-1.2 1.4' stroke='#7a1087' stroke-width='1.2' stroke-linecap='round'/></svg>",
+  };
+  const tierSrc = (k) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(TIER_ART[k]);
+
   function ownTier(own) {
     if (own == null || Number.isNaN(own)) return { mark: '', known: false };
-    if (own < 15) return { mark: '🎲', known: true };
-    if (own <= 25) return { mark: '🥷', known: true };
-    return { mark: '😈', known: true };
+    if (own < 15) return { key: 'dice', known: true };
+    if (own <= 25) return { key: 'ninja', known: true };
+    return { key: 'devil', known: true };
   }
 
   function playerCard(r) {
@@ -541,7 +564,7 @@
     if (lv && lv.yc) badges.push('<i class="tb tb-yc"></i>');
     if (lv && lv.rc) badges.push('<i class="tb tb-rc"></i>');
     const tier = ownTier(r.own);
-    if (tier.mark) badges.push(`<i class="tb tb-tier">${tier.mark}</i>`);
+    if (tier.key) badges.push(`<img class="tb-tier" src="${tierSrc(tier.key)}" alt="" width="12" height="12" />`);
     const mult = r.mult > 1 ? `×${r.mult}` : '';
     return `<article class="tpc${r.pos <= 11 ? '' : ' tpc-bench'}">
       <div class="tpc-b">${badges.join('')}</div>
