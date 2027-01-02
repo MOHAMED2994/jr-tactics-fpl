@@ -159,8 +159,8 @@ html[dir="rtl"] .select{background-position:18px 18px,23px 18px}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 thead th{
   position:sticky;top:0;z-index:2;background:var(--bg-elevated);
-  color:var(--fg-subtle);font-size:11.5px;font-weight:700;letter-spacing:.02em;
-  text-align:end;padding:12px 10px;white-space:nowrap;border-bottom:1px solid var(--border);
+  color:var(--fg-subtle);font-size:12px;font-weight:700;letter-spacing:.02em;
+  text-align:end;padding:11px 10px;white-space:nowrap;border-bottom:1px solid var(--border);
 }
 thead th.sortable{cursor:pointer;user-select:none}
 thead th.sortable:hover{color:var(--fg)}
@@ -169,7 +169,7 @@ thead th.is-sorted{color:var(--fg)}
 thead th.is-sorted .arrow{opacity:1}
 thead th{display:table-cell}
 thead th .arrow{vertical-align:middle}
-tbody td{padding:11px 10px;border-bottom:1px solid var(--border);text-align:end;white-space:nowrap}
+tbody td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:end;white-space:nowrap;font-size:14px}
 tbody tr{cursor:pointer;transition:background .12s}
 tbody tr:hover{background:var(--bg-subtle)}
 tbody tr:last-child td{border-bottom:0}
@@ -622,3 +622,31 @@ body.sheet-open{overflow:hidden}
 .cand-stats b{font-size:15px}
 .fx-card{padding:12px 10px 10px}
 .fx-ko{margin-top:4px}
+
+/* --- player sheet: laid out like the reference card --------------------- */
+.shp-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0 10px}
+.shp-shirt{width:76px;height:76px;object-fit:contain;border-radius:14px;background:var(--bg-subtle)}
+.shp-id{flex:1;min-width:0}
+.shp-id h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.shp-id p{margin:2px 0 0;font-size:13px;color:var(--fg-muted)}
+.shp-meta{display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:var(--fg-muted)}
+.shp-price{font-weight:700;color:var(--fg);font-size:14px}
+.shp-club{display:inline-flex;align-items:center;gap:5px}
+.shp-club img{width:18px;height:18px;object-fit:contain}
+.shp-own{text-align:center;font-size:13px;color:var(--fg-muted);margin-top:6px}
+.shp-next{text-align:center;font-size:13px;color:var(--fg-muted);margin-top:4px}
+.shp-sub{margin:16px 0 8px;font-weight:800;font-size:13px;text-align:right}
+.shp-chart{background:var(--bg-subtle);border-radius:16px;padding:8px 6px 2px}
+.shp-chart svg{display:block;height:170px}
+.gwc-grid{stroke:rgba(120,130,170,.22);stroke-width:1}
+.gwc-ax{font-size:9px;fill:var(--fg-subtle)}
+.gwc-pts{stroke:#22c8e0;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.gwc-xgi{stroke:#e879f9;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.shp-legend{display:flex;gap:16px;justify-content:center;font-size:11px;color:var(--fg-muted);margin-top:8px}
+.shp-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-inline-end:5px;vertical-align:middle}
+.shp-legend .lg-pts{background:#22c8e0}
+.shp-legend .lg-xgi{background:#e879f9}
+.shp-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.shp-tile{background:var(--bg-subtle);border-radius:14px;padding:9px 6px;text-align:center}
+.shp-tile span{display:block;font-size:11px;color:var(--fg-muted);margin-bottom:3px}
+.shp-tile b{font-size:15px;font-weight:800}

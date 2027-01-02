@@ -13,6 +13,16 @@ import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 
 const BS = 'https://fantasy.premierleague.com/api/bootstrap-static/';
+// Second, independent feed: the Premier League's own fixtures list reports a
+// match finished even when the FPL numbers have not moved yet, so a cycle is not
+// blind to a single source going quiet.
+const PL = 'https://footballapi.pulselive.com/football';
+const COMP_SEASON = 841; // 2026/27
+const PL_HDRS = {
+  Origin: 'https://www.premierleague.com', Referer: 'https://www.premierleague.com/',
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Accept: 'application/json',
+};
 const FX = 'https://fantasy.premierleague.com/api/fixtures/';
 const UA = 'jrtactics-data/1.0 (+https://github.com/MOHAMED2994/jr-tactics-fpl)';
 
@@ -23,6 +33,13 @@ const getJson = async (url) => {
 };
 
 const sum = (rows, key) => rows.reduce((a, r) => a + (Number(r[key]) || 0), 0);
+
+function plFingerprint(d) {
+  const list = (d && d.content) || [];
+  const done = list.filter((f) => f.status === 'C');
+  const goals = done.reduce((a, f) => a + (Number(f.teams[0].score) || 0) + (Number(f.teams[1].score) || 0), 0);
+  return `${done.length}:${goals}`;
+}
 
 function fingerprint(bs, fixtures) {
   return [
@@ -41,8 +58,31 @@ function fingerprint(bs, fixtures) {
 }
 
 async function main() {
-  const [bs, fixtures] = await Promise.all([getJson(BS), getJson(FX)]);
-  const fp = fingerprint(bs, fixtures);
+  // every completed fixture, paged, so the count and the goal total move the
+  // moment one more match is played
+  const getPl = async () => {
+    const all = [];
+    for (let page = 0; page < 8; page += 1) {
+      const url = `${PL}/fixtures?comps=1&compSeasons=${COMP_SEASON}&page=${page}&pageSize=100&sort=asc&statuses=C&altIds=true`;
+      const res = await fetch(url, { headers: PL_HDRS, signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error(`PL -> HTTP ${res.status}`);
+      const d = await res.json();
+      const list = d.content || [];
+      all.push(...list);
+      const pages = (d.pageInfo && d.pageInfo.numPages) || 1;
+      if (page + 1 >= pages || !list.length) break;
+    }
+    return { content: all };
+  };
+  const [bsRes, fxRes, espnRes] = await Promise.allSettled([getJson(BS), getJson(FX), getPl()]);
+  if (bsRes.status !== 'fulfilled' || fxRes.status !== 'fulfilled') {
+    console.error('FPL API unavailable:', (bsRes.reason || fxRes.reason || {}).message || 'unknown');
+    process.exit(1);
+  }
+  const bs = bsRes.value;
+  const fixtures = fxRes.value;
+  const pl = espnRes.status === 'fulfilled' ? plFingerprint(espnRes.value) : 'pl:down';
+  const fp = `${fingerprint(bs, fixtures)}|pl:${pl}`;
 
   let previous = null;
   try {

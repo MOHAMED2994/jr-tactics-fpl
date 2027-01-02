@@ -100,6 +100,8 @@ const I18N = {
     per90: 'لكل 90', played_only: 'شارك فقط', venue_home: 'على أرضه', venue_away: 'خارج أرضه',
     count_results: '{n} نتيجة', refresh_now: 'تحديث الآن',
     all_positions: 'كل المراكز',
+    vs: 'ضد', no_fixture: 'مفيش مباراة قادمة', gw_curve: 'منحنى الجولات', attack: 'هجوم', defence: 'دفاع',
+    box_shots: 'تسديدات الصندوق', box_touches: 'لمسات الصندوق',
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
@@ -219,6 +221,8 @@ const I18N = {
     per90: 'Per 90', played_only: 'Played only', venue_home: 'Home', venue_away: 'Away',
     count_results: '{n} results', refresh_now: 'Refresh now',
     all_positions: 'All positions',
+    vs: 'vs', no_fixture: 'No fixture', gw_curve: 'Gameweek curve', attack: 'Attack', defence: 'Defence',
+    box_shots: 'Box shots', box_touches: 'Box touches',
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
@@ -908,7 +912,9 @@ const CLUB_COLS = [
   { key: 'chances', label: 'chances_created', sortable: true, group: 'att', fmt: 'n' },
   { key: 'atk', label: 'atk_strength', sortable: true, group: 'att', fmt: 'n' },
   { key: 'gc', label: 'gc', sortable: true, group: 'def', fmt: 'n' },
-  { key: 'open_gc', label: 'open_conceded', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'sp_gc', label: 'sp_conceded', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'pen_against', label: 'pen_against', sortable: true, group: 'def', fmt: 'n' },
+  { key: 'pen_for', label: 'pen_goals_for', sortable: true, group: 'att', fmt: 'n' },
   { key: 'xgc', label: 'xgc', sortable: true, group: 'def', fmt: 'f1' },
   { key: 'shots_faced', label: 'shots_faced', sortable: true, group: 'def', fmt: 'n' },
   { key: 'ibox_faced', label: 'ibox_faced', sortable: true, group: 'def', fmt: 'n' },
@@ -1004,7 +1010,7 @@ function clubAgg() {
   });
   const byClub = new Map();
   for (const r of kept) {
-    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, xgN: 0, xgcN: 0, ppdaSum: 0, ppdaN: 0 };
+    const a = byClub.get(r.t) || { id: r.t, played: 0, pts: 0, goals: 0, gc: 0, xg: 0, xgc: 0, shots: 0, sot: 0, ibox: 0, chances: 0, shots_faced: 0, ibox_faced: 0, chances_faced: 0, big_faced: 0, touches_faced: 0, sp_gc: 0, pen_for: 0, pen_against: 0, xgN: 0, xgcN: 0, ppdaSum: 0, ppdaN: 0 };
     a.played += 1;
     a.pts += Number(r.pts) || 0;
     a.goals += Number(r.goals) || 0;
@@ -1020,6 +1026,9 @@ function clubAgg() {
     a.chances_faced += Number(r.chances_faced) || 0;
     a.big_faced += Number(r.big_faced) || 0;
     a.touches_faced += Number(r.touches_faced) || 0;
+    a.sp_gc += Number(r.sp_conceded) || 0;
+    a.pen_for += Number(r.pen_for) || 0;
+    a.pen_against += Number(r.pen_against) || 0;
     if (r.ppda != null) { a.ppdaSum += Number(r.ppda); a.ppdaN += 1; }
     byClub.set(r.t, a);
   }
@@ -1331,33 +1340,119 @@ function renderEntry(d, live) {
 }
 
 /* ------------------------------------------------------------ player sheet */
+function playerSeason(p) {
+  const rows = (S.pm && S.pm.players && S.pm.players[p.id]) || [];
+  const idx = pmIndex();
+  const sum = (k) => (idx[k] == null ? null : rows.reduce((a, r) => a + (Number(r[idx[k]]) || 0), 0));
+  const byGw = new Map();
+  rows.forEach((r) => {
+    const gw = r[idx.gw] || 0;
+    const cur = byGw.get(gw) || { pts: 0, xgi: 0, min: 0 };
+    cur.pts += Number(r[idx.pts]) || 0;
+    cur.xgi += Number(r[idx.xgi]) || 0;
+    cur.min += Number(r[idx.min]) || 0;
+    byGw.set(gw, cur);
+  });
+  return {
+    rows,
+    tot: {
+      min: sum('min'), pts: sum('pts'), g: sum('g'), xg: sum('xg'), sh: sum('sh'), sot: sum('sot'),
+      ibox: sum('ibox'), xgi: sum('xgi'), xa: sum('xa'), ch: sum('ch'), tb: sum('tb'),
+      dc: sum('dc'), sv: sum('sv'), cs: sum('cs'), gc: sum('gc'), bps: sum('bps'), bon: sum('bon'),
+      yc: sum('yc'), rc: sum('rc'),
+    },
+    byGw,
+  };
+}
+
+/* Two lines on one chart, one scale each: points on the left, xGI on the right. */
+function gwChart(byGw) {
+  const gws = [...byGw.keys()].sort((a, b) => a - b);
+  if (!gws.length) return '';
+  const W = 340; const H = 170; const padL = 26; const padR = 30; const padT = 12; const padB = 22;
+  const maxPts = Math.max(4, Math.ceil(Math.max(...gws.map((g) => byGw.get(g).pts)) / 2) * 2);
+  const maxXgi = Math.max(0.5, Math.ceil(Math.max(...gws.map((g) => byGw.get(g).xgi)) * 10) / 10);
+  const x = (i) => padL + (i * (W - padL - padR)) / Math.max(1, gws.length - 1);
+  const yP = (v) => padT + (1 - v / maxPts) * (H - padT - padB);
+  const yX = (v) => padT + (1 - v / maxXgi) * (H - padT - padB);
+  const path = (get, y) => {
+    const pts = gws.map((g, i) => [x(i), y(get(byGw.get(g)))]);
+    if (pts.length < 3) return pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const p0 = pts[i - 1] || pts[i]; const p1 = pts[i]; const p2 = pts[i + 1]; const p3 = pts[i + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    return d;
+  };
+  const ticks = [0, 0.5, 1].map((f) => {
+    const v = Math.round(maxPts * f);
+    const yv = (maxXgi * f).toFixed(2).replace(/0$/, '');
+    return `<line x1="${padL}" y1="${yP(v)}" x2="${W - padR}" y2="${yP(v)}" class="gwc-grid"/>
+      <text x="${padL - 6}" y="${yP(v) + 3}" class="gwc-ax gwc-ax-l">${v}</text>
+      <text x="${W - padR + 6}" y="${yP(v) + 3}" class="gwc-ax gwc-ax-r">${yv}</text>`;
+  }).join('');
+  const labels = gws.map((g, i) => (gws.length <= 10 || i % 2 === 0 || i === gws.length - 1
+    ? `<text x="${x(i)}" y="${H - 6}" class="gwc-ax gwc-ax-x">${g}</text>` : '')).join('');
+  return `<div class="shp-chart"><svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" role="img">
+    ${ticks}
+    <path d="${path((r) => r.pts, yP)}" class="gwc-pts" fill="none"/>
+    <path d="${path((r) => r.xgi, yX)}" class="gwc-xgi" fill="none"/>
+    ${labels}
+  </svg></div>
+  <div class="shp-legend"><span><i class="lg-xgi"></i>xGI</span><span><i class="lg-pts"></i>${esc(t('points'))}</span></div>`;
+}
+
 function openPlayer(id) {
   const p = S.byId[id];
   if (!p) return;
   const tm = S.teamMap[p.t] || {};
-  const fx = nextFixtures(p.t, 5);
-  const cells = [
-    [t('price_now'), fmtPrice(p.c)], [t('selected_by'), fmt1(p.own) + '%'], [t('total_pts'), fmtN(p.pts)],
-    [t('form_label'), fmt1(p.form)], [t('per_game'), fmt1(p.ppg)], [t('minutes'), fmtN(p.min)],
-    [t('goals'), fmtN(p.g)], [t('assists'), fmtN(p.a)], ['xG', fmt2(p.xg)], ['xA', fmt2(p.xa)],
-    ['xGI', fmt2((p.xg || 0) + (p.xa || 0))], [t('bonus'), fmtN(p.bon)],
-    [t('bps'), fmtN(p.bps)], ['ICT', fmt1(p.ict)], [t('saves'), fmtN(p.sv)],
-    [t('cs'), fmtN(p.cs)], [t('gc'), fmtN(p.gc)], [t('cards'), fmtN((p.yc || 0) + (p.rc || 0))],
-    [t('transfers_in'), fmtN(p.tin)], [t('transfers_out'), fmtN(p.tout)], [t('chance'), p.ch == null ? '—' : p.ch + '%'],
+  const season = playerSeason(p);
+  const n = (v, d = 0) => (v == null ? '—' : Number(v).toFixed(d));
+  const next = nextFixtures(p.t, 1)[0];
+  const nextLine = next
+    ? `${esc(t('vs'))} ${esc(S.teamMap[next.opp] ? S.teamMap[next.opp].short : '?')} (${next.home ? 'H' : 'A'}) · ${esc(fmtDate(next.ko, { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}`
+    : esc(t('no_fixture'));
+  const att = [
+    [t('pts'), n(season.tot.pts, 1)], [t('minutes'), n(season.tot.min)],
+    [t('goals'), n(season.tot.g, 1)], ['xG', n(season.tot.xg, 2)],
+    [t('shots'), n(season.tot.sh, 1)], ['xGI', n(season.tot.xgi, 2)],
+    [t('sot'), n(season.tot.sot, 1)], [t('box_shots'), n(season.tot.ibox, 1)],
+    ['xA', n(season.tot.xa, 2)], [t('chances_created'), n(season.tot.ch, 1)],
+    [t('box_touches'), n(season.tot.tb, 1)],
   ];
+  const def = [
+    [t('def_contrib'), n(season.tot.dc, 1)], [t('saves'), n(season.tot.sv, 1)],
+    [t('cs'), n(season.tot.cs, 1)], [t('gc'), n(season.tot.gc, 1)],
+    ['BPS', n(season.tot.bps, 1)], [t('bonus'), n(season.tot.bon, 1)],
+    [t('cards'), n((season.tot.yc || 0) + (season.tot.rc || 0), 1)],
+  ];
+  const tiles = (list) => `<div class="shp-tiles">${list.map(([k, v]) => `<div class="shp-tile"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
   const news = p.news ? `<div class="sh-news">${esc(p.news)}</div>` : '';
-  const fixturesHtml = fx.length ? `<div class="sh-sub">${esc(t('fixtures'))}</div><div class="sh-fixtures">${fx.map((f) => `
-      <div class="fx-row"><span class="gw">${esc(t('gw'))} ${f.e}</span>
-      <span class="opp"><b>${esc(S.teamMap[f.opp] ? S.teamMap[f.opp].name : '?')}</b><span class="ha">${f.home ? 'H' : 'A'}</span></span>
-      <span class="diff ${diffClass(fdrOf(f.opp))}">${fdrOf(f.opp)}</span></div>`).join('')}</div>` : '';
   $('#sheet-body').innerHTML = `
-    <div class="sh-head">
-      <img class="sh-photo" src="${PHOTO(p.code)}" alt="" onerror="this.style.display='none'" />
-      <div><h2 id="sheet-title">${esc(p.n)}</h2>
-        <p>${esc([p.f, p.s].filter(Boolean).join(' '))} · ${esc(tm.name || '')} · <span class="pos pos-${p.p}">${POS_SHORT[p.p] || ''}</span></p></div>
+    <div class="shp-top">
+      <img class="shp-shirt" src="${SHIRT(tm.code, p.p)}" alt="" onerror="this.style.visibility='hidden'" />
+      <div class="shp-id">
+        <h2 id="sheet-title">${esc(p.s || p.n)}</h2>
+        <p>${esc([p.f, p.s].filter(Boolean).join(' '))}</p>
+      </div>
     </div>
-    <div class="sh-grid">${cells.map(([k, v]) => `<div class="sh-cell"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
-    ${fixturesHtml}${news}`;
+    <div class="shp-meta">
+      <b class="shp-price">${fmtPrice(p.c)}</b>
+      <span class="pos pos-${p.p}">${esc(t(['gk', 'def', 'mid', 'fwd'][p.p - 1] || 'mid'))}</span>
+      <span class="shp-club">${esc(tm.name || '')}<img src="${BADGE(tm.code)}" alt="" onerror="this.style.visibility='hidden'" /></span>
+    </div>
+    <div class="shp-own">${fmt1(p.own)}%</div>
+    <div class="shp-next">· ${nextLine}</div>
+    <div class="shp-sub">${esc(t('gw_curve'))}</div>
+    ${gwChart(season.byGw)}
+    <div class="shp-sub">${esc(t('attack'))}</div>
+    ${tiles(att)}
+    <div class="shp-sub">${esc(t('defence'))}</div>
+    ${tiles(def)}
+    ${news}`;
   const sheet = $('#sheet');
   sheet.hidden = false;
   document.body.style.overflow = 'hidden';
