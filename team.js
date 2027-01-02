@@ -260,6 +260,7 @@
         out.curve.push({ rank: res[0].rank, total: res[0].total });
         out.curve.push({ rank: res[res.length - 1].rank, total: res[res.length - 1].total });
         out.rows = out.rows.concat(res);
+        (out.pages = out.pages || []).push({ rank: res[0].rank, rows: res });
         if (d.last_updated_data && !out.updated) out.updated = d.last_updated_data;
         const mine = res.find((r) => r.entry === TS.id);
         if (mine) out.his = { rank: mine.rank, last: mine.last_rank, total: mine.total, event: mine.event_total };
@@ -478,8 +479,15 @@
 
     // the page we read is the one his rank sat on a moment ago; take every row
     // within 40 places of the rank the entry endpoint just gave us
+    // ranks come in huge ties, so his page can sit thousands of places away from
+    // his own rank; the page nearest him is the honest neighbourhood
     const liveRank = (TS.entry.summary && TS.entry.summary.overall_rank) || null;
-    const hisRows = ((TS.table && TS.table.rows) || []).filter((r) => liveRank != null && Math.abs(r.rank - liveRank) <= 40);
+    let near = null;
+    ((TS.table && TS.table.pages) || []).forEach((pg) => {
+      if (liveRank == null) return;
+      if (!near || Math.abs(pg.rank - liveRank) < Math.abs(near.rank - liveRank)) near = pg;
+    });
+    const hisRows = near ? near.rows : [];
     const around = hisRows.length ? hisRows.reduce((s, r) => s + (r.event_total || 0), 0) / hisRows.length : null;
     const deficit = around != null ? around - shown : null;
 
