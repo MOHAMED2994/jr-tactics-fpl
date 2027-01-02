@@ -25,6 +25,14 @@ async function main() {
   const base = await read('data/club-matches.json');
   const readIf = async (p, f) => { try { return await read(p); } catch (e) { return f; } };
   const bf = await readIf('/tmp/bf_partial_saved.json', { structured: { matches: [] } });
+  // matches fetched after the bulk cache was built live in the repo, so a fresh
+  // sandbox still has them
+  const extra = await readIf('data/fotmob-extra.json', { matches: {} });
+  bf.structured = bf.structured || { matches: [] };
+  for (const [id, m] of Object.entries(extra.matches || {})) {
+    if (m && m.teams) bf.structured.matches = bf.structured.matches.filter((x) => String(x.id) !== String(id));
+    if (m && m.teams) bf.structured.matches.push({ id: String(id), n: 0, teams: m.teams });
+  }
   const fmTeams = await readIf('/tmp/fm_teams.json', {});
   const prev = new Map(base.rows.map((r) => [`${r.f}|${r.t}`, r]));
   const matches = await read('data/matches.json');

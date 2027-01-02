@@ -27,6 +27,7 @@ const key = (n) => ALIAS[norm(n)] || norm(n);
 
 const SET_PIECE = new Set(['FromCorner', 'SetPiece', 'FreeKick', 'ThrowInSetPiece', 'Corner']);
 
+const extra = await readIf('data/fotmob-extra.json', { matches: {} });
 const [shots, bf, fmTeams, matches, teams, cm] = await Promise.all([
   readIf('/tmp/fmshots.json', { matches: {} }),
   readIf('/tmp/bf_partial_saved.json', { structured: { matches: [] } }),
@@ -39,6 +40,16 @@ const [shots, bf, fmTeams, matches, teams, cm] = await Promise.all([
 if (!Object.keys(shots.matches || {}).length) {
   console.log('no shot map input in /tmp/fmshots.json — club-match rows left alone');
   process.exit(0);
+}
+
+// repo-held extra matches are merged in so a fresh sandbox keeps them
+for (const [id, m] of Object.entries(extra.matches || {})) {
+  if (m && m.shots) shots.matches[id] = m.shots;
+  if (m && m.teams) {
+    bf.structured = bf.structured || { matches: [] };
+    bf.structured.matches = bf.structured.matches.filter((x) => String(x.id) !== String(id));
+    bf.structured.matches.push({ id: String(id), n: 0, teams: m.teams });
+  }
 }
 
 // FotMob match -> the two clubs, then -> our fixture id (same join the player
