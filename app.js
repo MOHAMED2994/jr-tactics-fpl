@@ -129,6 +129,7 @@ const I18N = {
     conceded_title: 'استقبال الفرص', conceded_pos: 'حسب مركز اللاعب', conceded_loc: 'حسب مكان التسديدة',
     zone_left: 'شمال', zone_centre: 'وسط', zone_right: 'يمين',
     chance_word: 'فرصة', attempt_word: 'محاولة', zone_foot: '{n} {w} · {m} مباريات', matches_n: '{n} مباريات',
+    src_pl: 'البريميرليج', src_fm: 'FotMob', match_src_note: 'محاولات البريميرليج {a} · تسديدات FotMob {s}',
     p_1: 'آخر جولة', p_2: 'آخر جولتين', p_3: 'آخر 3 جولات', p_5: 'آخر 5 جولات', p_all: 'كل الجولات',
     xg_per_match: 'xG/مباراة', xg_total: 'إجمالي {v} ({n} مباريات)',
     match_source: 'الفرص والمناطق: إحصائيات البريميرليج الرسمية (Opta). xG لكل لاعب: فانتازي البريميرليج. الفترة: {p}.',
@@ -257,6 +258,7 @@ const I18N = {
     conceded_title: 'Chances conceded', conceded_pos: 'By player position', conceded_loc: 'By shot location',
     zone_left: 'Left', zone_centre: 'Centre', zone_right: 'Right',
     chance_word: 'chances', attempt_word: 'attempts', zone_foot: '{n} {w} · {m} matches', matches_n: '{n} matches',
+    src_pl: 'Premier League', src_fm: 'FotMob', match_src_note: 'PL attempts {a} · FotMob shots {s}',
     p_1: 'Last GW', p_2: 'Last 2 GWs', p_3: 'Last 3 GWs', p_5: 'Last 5 GWs', p_all: 'All gameweeks',
     xg_per_match: 'xG per match', xg_total: 'total {v} ({n} matches)',
     match_source: 'Chances and zones: Premier League official stats (Opta). Per-player xG: Fantasy Premier League. Period: {p}.',
@@ -1824,7 +1826,7 @@ function zonePanel(fplId, agg, label) {
         </div>`;
       }).join('')}
     </div>
-    <p class="zone-foot">${esc(t('zone_foot', { n: fmtN(tot), w: t('attempt_word'), m: fmtN(agg.matches) }))}</p>
+    <p class="zone-foot">${esc(t('zone_foot', { n: fmtN(tot), w: t('attempt_word'), m: fmtN(agg.matches) }))} · ${esc(t('src_pl'))}</p>
   </article>`;
 }
 
@@ -1855,7 +1857,7 @@ function posGrid(fplId, agg, max) {
       <b>${esc(tm.short || tm.name)}</b>
     </header>
     <div class="pos-grid" dir="ltr">${BUCKET_ROWS.map((row) => row.map(cell).join('')).join('')}</div>
-    <p class="pos-sum">${fmt2(perMatch)} ${esc(t('xg_per_match'))} · ${esc(t('xg_total', { v: fmt2(agg.total), n: fmtN(agg.matches) }))} · ${fmtN(agg.shots_total)} ${esc(t('shots_word'))}</p>
+    <p class="pos-sum">${fmt2(perMatch)} ${esc(t('xg_per_match'))} · ${esc(t('xg_total', { v: fmt2(agg.total), n: fmtN(agg.matches) }))} · ${fmtN(agg.shots_total)} ${esc(t('shots_word'))} · ${esc(t('src_fm'))}</p>
   </article>`;
 }
 
@@ -2067,7 +2069,16 @@ function renderMatch() {
     body.innerHTML = `<div class="zones-pair">${zonePanel(h, aggConcededLoc(h, n, before))}${zonePanel(a, aggConcededLoc(a, n, before))}</div>`;
   }
 
-  $('#match-source').textContent = t('match_source', { p: n ? t('p_' + n) : t('p_all') });
+  // the two panels count different things from different feeds, so the page
+  // says which is which instead of leaving the numbers to look like a mistake
+  const ch = aggCreated(h, n, before);
+  const ca = aggCreated(a, n, before);
+  const zh = aggConcededPos(h, n, before);
+  const za = aggConcededPos(a, n, before);
+  const plSum = (ch.chances || 0) + (ca.chances || 0);
+  const fmShots = (zh.shots_total || 0) + (za.shots_total || 0);
+  $('#match-source').textContent = t('match_source', { p: n ? t('p_' + n) : t('p_all') })
+    + ' · ' + t('match_src_note', { a: fmtN(plSum), s: fmtN(fmShots) });
 }
 
 function openMatch(h, a) {
