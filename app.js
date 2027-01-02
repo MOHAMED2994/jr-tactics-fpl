@@ -102,6 +102,7 @@ const I18N = {
     all_positions: 'كل المراكز',
     vs: 'ضد', no_fixture: 'مفيش مباراة قادمة', gw_curve: 'منحنى الجولات', attack: 'هجوم', defence: 'دفاع',
     box_shots: 'تسديدات الصندوق', box_touches: 'لمسات الصندوق',
+    bc_total: 'فرص كبيرة', bc_created: 'صناعة كبيرة', bc_missed: 'فرص مهدرة', season_tag: '(موسم)',
     stale_old: 'البيانات متأخرة — آخر تحديث {t}.',
     stale_failed: 'آخر محاولة تحديث فشلت — البيانات المعروضة من {t}.',
     matches: 'مباريات', xg: 'xG', xa: 'xA', threat: 'تهديد', creativity: 'إبداع', influence: 'تأثير',
@@ -223,6 +224,7 @@ const I18N = {
     all_positions: 'All positions',
     vs: 'vs', no_fixture: 'No fixture', gw_curve: 'Gameweek curve', attack: 'Attack', defence: 'Defence',
     box_shots: 'Box shots', box_touches: 'Box touches',
+    bc_total: 'Big chances', bc_created: 'Big chances created', bc_missed: 'Big chances missed', season_tag: '(season)',
     stale_old: 'Data is behind — last update {t}.',
     stale_failed: 'The last data run failed — showing data from {t}.',
     matches: 'Matches', xg: 'xG', xa: 'xA', threat: 'Threat', creativity: 'Creativity', influence: 'Influence',
@@ -341,6 +343,7 @@ async function boot() {
       getJSON('data/players.json'),
       getJSON('data/fixtures.json'),
     ]);
+    getJSON('data/big-chances.json', 15000).then((b) => { S.bigChances = (b && b.players) || {}; if (S.ready) renderPlayerTable(); }).catch((e) => console.warn('big chances', e));
     getJSON('data/matches.json', 15000).then((m) => { loadMatchData(m); if (S.tab === 'match') renderMatch(); }).catch((e) => console.warn('matches', e));
     getJSON('data/pl-players.json', 20000).then((d) => {
       S.plPlayers = (d && d.players) || null;
@@ -1432,6 +1435,16 @@ function openPlayer(id) {
     ['xA', n(season.tot.xa, 2)], [t('chances_created'), n(season.tot.ch, 1)],
     [t('box_touches'), n(season.tot.tb, 1)],
   ];
+  // the only season-only numbers on the site: the Premier League's ranked feed
+  // publishes big chances per player for the season, and FotMob has no per-match
+  // player split, so these three are labelled as season figures
+  const bc = (S.bigChances && S.bigChances[p.id]) || null;
+  if (bc) {
+    const tag = ' ' + t('season_tag');
+    if (bc.bcs != null && bc.bcm != null) att.push([t('bc_total') + tag, n(bc.bcs + bc.bcm, 1)]);
+    att.push([t('bc_created') + tag, n(bc.bcc, 1)]);
+    att.push([t('bc_missed') + tag, n(bc.bcm, 1)]);
+  }
   const def = [
     [t('def_contrib'), n(season.tot.dc, 1)], [t('saves'), n(season.tot.sv, 1)],
     [t('cs'), n(season.tot.cs, 1)], [t('gc'), n(season.tot.gc, 1)],

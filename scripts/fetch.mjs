@@ -295,7 +295,7 @@ async function main() {
   // work they have already done, and neither failure fails the run.
   // the tables read one row per player per match and one row per club per
   // match, so those files are rebuilt on every refresh, after the raw feeds
-  for (const script of ['scripts/fetch-match.mjs', 'scripts/fetch-history.mjs', 'scripts/build-player-matches.mjs', 'scripts/build-club-matches.mjs', 'scripts/merge-shotmap-club.mjs', 'scripts/build-club-sections.mjs']) {
+  for (const script of ['scripts/fetch-match.mjs', 'scripts/fetch-history.mjs', 'scripts/build-player-matches.mjs', 'scripts/build-club-matches.mjs', 'scripts/merge-shotmap-club.mjs', 'scripts/build-club-sections.mjs', 'scripts/fetch-big-chances.mjs']) {
     try {
       await new Promise((resolve) => {
         const child = spawn(process.execPath, [script], { stdio: 'inherit' });
