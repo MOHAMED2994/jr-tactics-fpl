@@ -919,10 +919,13 @@ function renderPlayerTable() {
   $('#pbody').innerHTML = rows.join('');
   requestAnimationFrame(syncTableVars);
   const count = $('#player-count');
-  if (count) {
-    let label = t('count_results', { n: fmtN(S.view.length) });
-    if (S.filters.per90) label += ' · ' + t('per90_note', { m: fmtN(PER90_MIN_MINUTES), n: fmtN(S.per90Dropped || 0) });
-    count.textContent = label;
+  if (count) count.textContent = t('count_results', { n: fmtN(S.view.length) });
+  const note = $('#per90-note');
+  if (note) {
+    note.hidden = !S.filters.per90;
+    note.textContent = S.filters.per90
+      ? t('per90_note', { m: fmtN(PER90_MIN_MINUTES), n: fmtN(S.per90Dropped || 0) })
+      : '';
   }
   const state = $('#players-state');
   if (state) {
