@@ -10,11 +10,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 const read = async (p) => JSON.parse(await readFile(p, 'utf8'));
-const norm = (s) => (s || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+// apostrophes go before the collapse, so FPL's "Nott'm Forest" and FotMob's
+// "Nottingham Forest" both land on the same key instead of drifting apart
+const norm = (s) => (s || '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 const ALIAS = {
   'manchester city': 'man city', 'manchester united': 'man utd', 'man united': 'man utd',
   'newcastle united': 'newcastle', 'leeds united': 'leeds', 'tottenham hotspur': 'spurs',
-  tottenham: 'spurs', 'nottingham forest': 'nottm forest', 'nottm forest': 'nottm forest',
+  tottenham: 'spurs', 'nottingham forest': 'nottm forest', 'nottm forest': 'nottm forest', 'nott m forest': 'nottm forest',
   'brighton and hove albion': 'brighton', 'brighton hove albion': 'brighton', ipswich: 'ipswich town',
 };
 const key = (n) => ALIAS[norm(n)] || norm(n);
@@ -44,6 +46,7 @@ async function main() {
   // FotMob match -> { fplTeamId: {xg, xgc} }
   const perMatch = {};
   const pairSeen = new Map();
+  const usedFixtures = new Set();
   for (const m of bf.structured.matches || []) {
     const ids = Object.keys(m.teams || {});
     if (ids.length !== 2) continue;
@@ -52,9 +55,22 @@ async function main() {
     const pair = [key(clubs[0]), key(clubs[1])].sort().join('|');
     const candidates = byPair.get(pair) || [];
     if (!candidates.length) continue;
+    // A pair meets twice a season, so the two matches of a pair have to land on
+    // the right legs. Prefer a fixture that still has no xG, then one this run
+    // has not used yet: that keeps the newest match off the older leg even when
+    // one of the pair is missing from the FotMob cache.
+    const filled = (f) => {
+      const h = idByKey.get(key(f.home.name));
+      const a = idByKey.get(key(f.away.name));
+      const r1 = prev.get(`${f.id}|${h}`);
+      const r2 = prev.get(`${f.id}|${a}`);
+      return Boolean(r1 && r1.xg != null && r2 && r2.xgc != null);
+    };
+    const open = candidates.filter((f) => !filled(f) && !usedFixtures.has(f.id));
     const seen = pairSeen.get(pair) || 0;
     pairSeen.set(pair, seen + 1);
-    const fx = candidates[seen % candidates.length];
+    const fx = open[0] || candidates[seen % candidates.length];
+    usedFixtures.add(fx.id);
     const row = {};
     ids.forEach((fmId, i) => {
       const fpl = idByKey.get(key(clubs[i]));

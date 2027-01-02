@@ -13,11 +13,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const read = async (p) => JSON.parse(await readFile(p, 'utf8'));
 const readIf = async (p, f) => { try { return await read(p); } catch (e) { return f; } };
-const norm = (s) => (s || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+// apostrophes go before the collapse, so FPL's "Nott'm Forest" and FotMob's
+// "Nottingham Forest" both land on the same key instead of drifting apart
+const norm = (s) => (s || '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 const ALIAS = {
   'manchester city': 'man city', 'manchester united': 'man utd', 'man united': 'man utd',
   'newcastle united': 'newcastle', 'leeds united': 'leeds', 'tottenham hotspur': 'spurs',
-  tottenham: 'spurs', 'nottingham forest': 'nottm forest', 'nottm forest': 'nottm forest',
+  tottenham: 'spurs', 'nottingham forest': 'nottm forest', 'nottm forest': 'nottm forest', 'nott m forest': 'nottm forest',
   'nott m forest': 'nottm forest', 'brighton and hove albion': 'brighton',
   'brighton hove albion': 'brighton', ipswich: 'ipswich town',
 };
